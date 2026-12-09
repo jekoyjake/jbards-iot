@@ -33,16 +33,27 @@ import { Icon } from '../../shared/icon';
             </div>
             @switch (a.trigger.type) {
               @case ('datastream') {
-                <div class="grid g4">
+                @let ts = streamOf(a.trigger.deviceId, a.trigger.pin);
+                <div class="grid" [class.g4]="ts?.dataType !== 'bool'" [class.g3]="ts?.dataType === 'bool'">
                   <div class="field"><label for="td">Device</label><select id="td" class="input" name="tdev" [(ngModel)]="a.trigger.deviceId">
                     @for (d of store.devices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
-                  <div class="field"><label for="tp">Datastream</label><select id="tp" class="input" name="tpin" [(ngModel)]="a.trigger.pin">
+                  <div class="field"><label for="tp">Datastream</label><select id="tp" class="input" name="tpin" [ngModel]="a.trigger.pin" (ngModelChange)="onTriggerPin($event)" [class.bad]="!ts">
+                    @if (!ts) { <option [ngValue]="a.trigger.pin">V{{ a.trigger.pin }} (missing)</option> }
                     @for (s of numericStreams(a.trigger.deviceId); track s.pin) { <option [ngValue]="s.pin">V{{ s.pin }} · {{ s.name }}</option> }</select></div>
-                  <div class="field"><label for="to">Condition</label><select id="to" class="input mono" name="top" [(ngModel)]="a.trigger.op">
-                    @for (o of ops; track o) { <option [value]="o">{{ o }}</option> }</select></div>
-                  <div class="field"><label for="tv">Value</label><input id="tv" class="input mono" type="number" step="any" name="tval" [(ngModel)]="a.trigger.value" /></div>
+                  @if (ts?.dataType === 'bool') {
+                    <div class="field"><label for="tb">Condition</label><select id="tb" class="input" name="tbool" [ngModel]="boolCond(a.trigger.op, a.trigger.value)" (ngModelChange)="setBoolCond($event)">
+                      <option value="on">turns ON (1)</option>
+                      <option value="off">turns OFF (0)</option>
+                      @if (boolCond(a.trigger.op, a.trigger.value) === 'custom') { <option value="custom" disabled>{{ a.trigger.op }} {{ a.trigger.value }} (never true for on/off)</option> }
+                    </select></div>
+                  } @else {
+                    <div class="field"><label for="to">Condition</label><select id="to" class="input mono" name="top" [(ngModel)]="a.trigger.op">
+                      @for (o of ops; track o) { <option [value]="o">{{ o }}</option> }</select></div>
+                    <div class="field"><label for="tv">Value</label><input id="tv" class="input mono" type="number" step="any" name="tval" [(ngModel)]="a.trigger.value" /></div>
+                  }
                 </div>
-                <p class="hint">Fires once when the condition becomes true (edge-triggered), then waits for the cooldown.</p>
+                @if (!ts) { <p class="hint warn"><jb-icon name="alert" [size]="13" /> V{{ a.trigger.pin }} doesn't exist on this device any more, so this never fires. Pick another datastream.</p> }
+                <p class="hint">Fires once each time the condition becomes true, then waits for the cooldown (0 = no wait, best for buttons).</p>
               }
               @case ('schedule') {
                 <div class="row wrap">
@@ -78,9 +89,16 @@ import { Icon } from '../../shared/icon';
                   @case ('set_pin') {
                     <select class="input" [name]="'ad' + i" [(ngModel)]="act.deviceId" aria-label="Target device">
                       @for (d of store.devices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select>
-                    <select class="input" [name]="'ap' + i" [(ngModel)]="act.pin" aria-label="Target datastream">
+                    @let tgt = streamOf(act.deviceId, act.pin);
+                    <select class="input" [name]="'ap' + i" [(ngModel)]="act.pin" aria-label="Target datastream" [class.bad]="!tgt">
+                      @if (!tgt) { <option [ngValue]="act.pin">V{{ act.pin }} (missing)</option> }
                       @for (s of writableStreams(act.deviceId); track s.pin) { <option [ngValue]="s.pin">V{{ s.pin }} · {{ s.name }}</option> }</select>
-                    <input class="input mono" [name]="'av' + i" [(ngModel)]="act.value" placeholder="value" aria-label="Value" style="max-width:120px" />
+                    @if (tgt?.dataType === 'bool') {
+                      <select class="input" [name]="'av' + i" [(ngModel)]="act.value" aria-label="Value" style="max-width:140px">
+                        <option value="1">turn ON (1)</option><option value="0">turn OFF (0)</option></select>
+                    } @else {
+                      <input class="input mono" [name]="'av' + i" [(ngModel)]="act.value" placeholder="value" aria-label="Value" style="max-width:120px" />
+                    }
                   }
                   @case ('notify') {
                     <select class="input" [name]="'al' + i" [(ngModel)]="act.level" style="max-width:130px" aria-label="Level">
@@ -110,9 +128,11 @@ import { Icon } from '../../shared/icon';
     .bh { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
     .tag { font: 700 11px var(--font-mono); letter-spacing: .16em; color: var(--text-faint); margin-right: var(--sp-2); }
     .seg { display: flex; gap: 4px; flex-wrap: wrap; }
-    .g4 { grid-template-columns: 1.3fr 1.3fr .7fr .8fr; } .g2 { grid-template-columns: 1fr 1fr; }
-    @media (max-width: 700px) { .g4, .g2 { grid-template-columns: 1fr; } }
+    .g4 { grid-template-columns: 1.3fr 1.3fr .7fr .8fr; } .g3 { grid-template-columns: 1.3fr 1.3fr 1.5fr; } .g2 { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 700px) { .g4, .g3, .g2 { grid-template-columns: 1fr; } }
     .hint { font-size: var(--fs-xs); color: var(--text-faint); }
+    .hint.warn { color: var(--c-warning); display: flex; align-items: center; gap: 6px; }
+    .input.bad { border-color: var(--c-warning); }
     .days { display: flex; gap: 4px; }
     .days button { width: 44px; height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 12px var(--font-body); }
     .days button.on { background: rgba(34, 211, 238, .16); border-color: var(--c-primary); color: var(--text); }
@@ -148,6 +168,30 @@ export class AutomationEditor implements OnInit {
   }
   protected numericStreams(id: string) { return this.streams(id).filter((s) => ['int', 'double', 'bool'].includes(s.dataType)); }
   protected writableStreams(id: string) { return this.streams(id).filter((s) => s.writable); }
+  protected streamOf(deviceId: string, pin: number) { return this.streams(deviceId).find((s) => s.pin === pin); }
+
+  /** On/off datastreams get "turns ON / turns OFF" instead of a number comparison. */
+  protected boolCond(op: CompareOp, value: number): 'on' | 'off' | 'custom' {
+    if (op === '==' && value === 1) return 'on';
+    if (op === '==' && value === 0) return 'off';
+    if ((op === '>' || op === '!=') && value === 0) return 'on';
+    if (op === '<' && value === 1) return 'off';
+    return 'custom';
+  }
+  protected setBoolCond(v: 'on' | 'off') {
+    const t = this.model().trigger;
+    if (t.type !== 'datastream') return;
+    t.op = '==';
+    t.value = v === 'on' ? 1 : 0;
+    this.model.set({ ...this.model() });
+  }
+  protected onTriggerPin(pin: number) {
+    const t = this.model().trigger;
+    if (t.type !== 'datastream') return;
+    t.pin = pin;
+    if (this.streamOf(t.deviceId, pin)?.dataType === 'bool') { t.op = '=='; t.value = 1; }
+    this.model.set({ ...this.model() });
+  }
 
   protected setTriggerType(type: 'datastream' | 'schedule' | 'device_status') {
     const dev = this.store.devices()[0]?.id ?? '';

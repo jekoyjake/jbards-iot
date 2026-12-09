@@ -151,7 +151,7 @@ export class IotStore {
   newAutomation(): Automation {
     const d = this.devices()[0];
     return {
-      id: crypto.randomUUID(), name: 'New automation', enabled: true, cooldownSec: 60, createdAt: new Date().toISOString(),
+      id: crypto.randomUUID(), name: 'New automation', enabled: true, cooldownSec: 0, createdAt: new Date().toISOString(),
       trigger: { type: 'datastream', deviceId: d?.id ?? '', pin: 0, op: '>', value: 0 },
       actions: [{ type: 'notify', level: 'info', message: '' }],
     };

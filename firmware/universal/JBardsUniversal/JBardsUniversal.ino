@@ -23,8 +23,15 @@
 #include <Preferences.h>
 #include <driver/gpio.h>
 #include <DHT.h>
+
+// The OneWire library doesn't support these chips yet: no DS18B20 there.
+#if defined(CONFIG_IDF_TARGET_ESP32C5) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C61) || defined(CONFIG_IDF_TARGET_ESP32H2)
+#define JBU_DS18B20 0
+#else
+#define JBU_DS18B20 1
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#endif
 
 #define JBU_VERSION "universal-1.0.0"
 
@@ -55,7 +62,9 @@ struct Io {
   uint32_t changedAt = 0, nextAt = 0;
   bool converting = false;
   DHT* dht = nullptr;
+#if JBU_DS18B20
   DallasTemperature* ds = nullptr;
+#endif
 };
 
 JBardsIoT jb;
@@ -142,7 +151,11 @@ void applySetup(const String& json) {
       case Mode::Out:
         pinMode(c.gpio, OUTPUT);
         digitalWrite(c.gpio, c.inv ? HIGH : LOW);   // start off
-        jb.onWrite(c.v, [&c](const JBParam& v) { digitalWrite(c.gpio, (v.asBool() != c.inv) ? HIGH : LOW); });
+        jb.onWrite(c.v, [&c](const JBParam& v) {
+          bool on = v.asBool();
+          digitalWrite(c.gpio, (on != c.inv) ? HIGH : LOW);
+          Serial.printf("[JBU] app/automation: V%d = %s  ->  GPIO %d %s (pin %s)\n", c.v, v.asString(), c.gpio, on ? "ON" : "OFF", ((on != c.inv) ? "HIGH" : "LOW"));
+        });
         break;
       case Mode::In:
         pinMode(c.gpio, c.pull == 1 ? INPUT_PULLUP : c.pull == 2 ? INPUT_PULLDOWN : INPUT);
@@ -152,11 +165,18 @@ void applySetup(const String& json) {
         break;
       case Mode::Pwm:
         analogWrite(c.gpio, 0);
-        jb.onWrite(c.v, [&c](const JBParam& v) { analogWrite(c.gpio, constrain(v.asInt(), 0, 255)); });
+        jb.onWrite(c.v, [&c](const JBParam& v) {
+          int duty = constrain(v.asInt(), 0, 255);
+          analogWrite(c.gpio, duty);
+          Serial.printf("[JBU] app/automation: V%d = %s  ->  GPIO %d dimmer %d/255\n", c.v, v.asString(), c.gpio, duty);
+        });
         break;
       case Mode::Servo:
         ledcAttach(c.gpio, 50, 14);
-        jb.onWrite(c.v, [&c](const JBParam& v) { servoWrite(c.gpio, v.asInt()); });
+        jb.onWrite(c.v, [&c](const JBParam& v) {
+          servoWrite(c.gpio, v.asInt());
+          Serial.printf("[JBU] app/automation: V%d = %s  ->  GPIO %d servo %d deg\n", c.v, v.asString(), c.gpio, constrain(v.asInt(), 0, 180));
+        });
         break;
       case Mode::Dht11:
       case Mode::Dht22:
@@ -165,10 +185,16 @@ void applySetup(const String& json) {
         c.everyMs = max<uint32_t>(c.everyMs, 2000);   // DHT sensors need 2 s between reads
         break;
       case Mode::Ds18b20:
+#if JBU_DS18B20
         c.ds = new DallasTemperature(new OneWire(c.gpio));
         c.ds->begin();
         c.ds->setWaitForConversion(false);
         break;
+#else
+        Serial.printf("[JBU] DS18B20 isn't supported on %s yet, skipping GPIO %d\n", ESP.getChipModel(), c.gpio);
+        c.mode = Mode::None;
+        continue;
+#endif
       default: break;
     }
     Serial.printf("[JBU] GPIO %d → %s on V%d\n", c.gpio, (const char*)(p["mode"] | "?"), c.v);
@@ -183,6 +209,7 @@ void sendInput(Io& c) {
   int val = c.inv ? !raw : raw;
   c.last = val;
   jb.virtualWrite(c.v, val);
+  Serial.printf("[JBU] GPIO %d reads %s  ->  V%d = %d (sent with the next sync)\n", c.gpio, raw ? "HIGH" : "LOW", c.v, val);
 }
 
 void pollIo() {
@@ -199,10 +226,14 @@ void pollIo() {
       case Mode::Analog:
         if ((int32_t)(now - c.nextAt) >= 0) {
           c.nextAt = now + c.everyMs;
-          if (c.unit == 2) jb.virtualWrite(c.v, (long)analogReadMilliVolts(c.gpio));
-          else {
+          if (c.unit == 2) {
+            long mv = analogReadMilliVolts(c.gpio);
+            jb.virtualWrite(c.v, mv);
+            Serial.printf("[JBU] GPIO %d analog %ld mV  ->  V%d\n", c.gpio, mv, c.v);
+          } else {
             int r = analogRead(c.gpio);
             if (c.unit == 1) jb.virtualWrite(c.v, r * 100.0f / 4095.0f, 1); else jb.virtualWrite(c.v, r);
+            Serial.printf("[JBU] GPIO %d analog %d/4095  ->  V%d\n", c.gpio, r, c.v);
           }
         }
         break;
@@ -213,9 +244,11 @@ void pollIo() {
           float t = c.dht->readTemperature(), h = c.dht->readHumidity();
           if (!isnan(t)) jb.virtualWrite(c.v, t, 1);
           if (!isnan(h) && c.v2 < JB_MAX_PINS) jb.virtualWrite(c.v2, h, 1);
+          if (!isnan(t) || !isnan(h)) Serial.printf("[JBU] GPIO %d DHT: %.1f C -> V%d, %.1f %% -> V%d\n", c.gpio, t, c.v, h, c.v2);
           if (isnan(t) && isnan(h)) Serial.printf("[JBU] no reading from the DHT on GPIO %d\n", c.gpio);
         }
         break;
+#if JBU_DS18B20
       case Mode::Ds18b20:
         if (!c.converting && (int32_t)(now - c.nextAt) >= 0) {   // start a reading (non-blocking)
           c.ds->requestTemperatures();
@@ -225,10 +258,11 @@ void pollIo() {
           c.converting = false;
           c.nextAt = c.changedAt + c.everyMs;
           float t = c.ds->getTempCByIndex(0);
-          if (t != DEVICE_DISCONNECTED_C) jb.virtualWrite(c.v, t, 2);
+          if (t != DEVICE_DISCONNECTED_C) { jb.virtualWrite(c.v, t, 2); Serial.printf("[JBU] GPIO %d DS18B20: %.2f C -> V%d\n", c.gpio, t, c.v); }
           else Serial.printf("[JBU] no DS18B20 found on GPIO %d\n", c.gpio);
         }
         break;
+#endif
       default: break;
     }
   }
@@ -248,7 +282,9 @@ void setup() {
 
   jb.setFirmwareVersion(JBU_VERSION);
   jb.onSetupMode([](const char* ap) { Serial.printf("[JBU] setup: join WiFi \"%s\" and scan the QR code\n", ap); });
+  jb.onDisconnect([] { Serial.println("[JBU] OFFLINE: lost the server, retrying (outputs keep their state)"); });
   jb.onConnect([] {   // report every input's current state when (re)connected
+    Serial.printf("[JBU] ONLINE: syncing with the server, %d pin(s) set up\n", ioCount);
     for (int i = 0; i < ioCount; i++) if (io[i].mode == Mode::In) sendInput(io[i]);
   });
 
@@ -270,6 +306,7 @@ void setup() {
     ESP.restart();
   });
 
+  if (ioCount == 0) Serial.println("[JBU] no pins set up yet: add them in the app under Projects -> your project -> Hardware");
   jb.begin();
 }
 

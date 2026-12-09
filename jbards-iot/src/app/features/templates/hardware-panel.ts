@@ -5,6 +5,16 @@ import { Icon } from '../../shared/icon';
 
 const COLORS = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a3e635'];
 
+type Purpose = IoMode | 'humidity';
+/** Chips the firmware is built without DS18B20 support for (OneWire library limitation). */
+const NO_DS18B20 = ['ESP32-C5', 'ESP32-C6', 'ESP32-C61'];
+const BASE: Record<Purpose, string> = {
+  out: 'Output', in: 'Button', analog: 'Analog', pwm: 'Dimmer', servo: 'Servo',
+  dht11: 'Temperature', dht22: 'Temperature', ds18b20: 'Temperature', humidity: 'Humidity',
+};
+/** Names this tab made itself (incl. older "GPIO 14 output" / "Input (GPIO 22)"): safe to rename or remove. */
+const AUTO_NAME = /^(?:(?:Output|Input|Button|Analog|Dimmer|Servo|Temperature|Humidity)(?: \d+)?(?: \(GPIO \d+\))?|GPIO \d+ output)$/;
+
 /**
  * "Hardware" tab of a project: what is wired to each GPIO. Boards running the
  * JBards universal firmware download this setup and apply it (no code, no reflash).
@@ -160,6 +170,7 @@ export class HardwarePanel {
       if (this.verified() && !chip.gpios.includes(p.gpio)) out.push(`Not a usable pin on ${this.template().hardware}`);
       if (ioMode(p.mode).output && chip.inputOnly.includes(p.gpio)) out.push('This pin can only read, not drive outputs');
       if (io.led === p.gpio) out.push('Also set as the status LED');
+      if (p.mode === 'ds18b20' && NO_DS18B20.includes(this.template().hardware)) out.push(`DS18B20 isn't supported on ${this.template().hardware} yet`);
       if (io.button !== undefined && io.button === p.gpio || io.button === undefined && chip.boot === p.gpio) {
         if (p.mode !== 'in') out.push('Also the setup button');
       }
@@ -178,7 +189,18 @@ export class HardwarePanel {
       t.io = structuredClone(t.io ?? {});
       t.io.pins ??= [];
       fn(t.io, t);
+      this.tidyNames(t);
     });
+  }
+
+  /** Old automatic names carried a GPIO number that went stale: rename them by purpose ("Button 1"). */
+  private tidyNames(t: Template) {
+    for (const p of t.io?.pins ?? []) {
+      for (const [v, purpose] of [[p.v, p.mode], [p.v2, 'humidity']] as [number | undefined, Purpose][]) {
+        const d = t.datastreams.find((x) => x.pin === v);
+        if (d && /GPIO/.test(d.name) && AUTO_NAME.test(d.name)) d.name = this.uniqueName(t, BASE[purpose], d);
+      }
+    }
   }
 
   protected setChip(hardware: string) { this.edit.emit((t) => (t.hardware = hardware)); }
@@ -192,24 +214,33 @@ export class HardwarePanel {
       const used = new Set([...io.pins!.map((p) => p.gpio), io.led, io.button ?? chip.boot]);
       const gpio = chip.gpios.find((g) => !used.has(g) && !chip.inputOnly.includes(g) && !chip.notes[g]) ?? chip.gpios.find((g) => !used.has(g)) ?? 0;
       const pin: IoPin = { gpio, mode: 'out', v: 0 };
-      pin.v = this.newDatastream(t, 'out', `GPIO ${gpio} output`);
+      pin.v = this.newDatastream(t, 'out');
       io.pins!.push(pin);
     });
   }
-  protected removePin(i: number) { this.change((io) => io.pins!.splice(i, 1)); }
+  protected removePin(i: number) {
+    this.change((io, t) => {
+      const [p] = io.pins!.splice(i, 1);
+      this.dropIfUnused(t, p.v);
+      this.dropIfUnused(t, p.v2);
+    });
+  }
   protected setPin(i: number, patch: Partial<IoPin>) { this.change((io) => Object.assign(io.pins![i], patch)); }
 
-  /** New mode: keep the datastream if it fits, otherwise make a matching one. */
+  /**
+   * New mode. The row's datastream is reused: a name this tab made is updated to the new
+   * use ("Output 1" → "Button 1"); one you named yourself is kept if it fits, else a new one is made.
+   */
   protected setMode(i: number, mode: IoMode) {
     this.change((io, t) => {
       const p = io.pins![i];
       const fresh: IoPin = { gpio: p.gpio, mode, v: p.v, label: p.label };
       if (mode === 'in') { fresh.pull = 'up'; fresh.inv = true; }
       if (isSensor(mode)) fresh.every = isDht(mode) ? 10 : 5;
-      const ds = t.datastreams.find((d) => d.pin === p.v);
-      if (!ds || !this.fits(ds, mode)) fresh.v = this.newDatastream(t, mode, this.dsName(mode, p.gpio));
-      if (isDht(mode)) fresh.v2 = this.newDatastream(t, 'humidity', `Humidity (GPIO ${p.gpio})`);
       io.pins![i] = fresh;
+      fresh.v = this.reuseOrNew(t, io, i, p.v, mode);
+      if (isDht(mode)) fresh.v2 = this.reuseOrNew(t, io, i, p.v2, 'humidity');
+      else this.dropIfUnused(t, p.v2);
     });
   }
 
@@ -217,9 +248,7 @@ export class HardwarePanel {
     this.change((io, t) => {
       const p = io.pins![i];
       if (value === '') { delete p[key]; return; }
-      p[key] = value === 'new'
-        ? this.newDatastream(t, key === 'v2' ? 'humidity' : p.mode, key === 'v2' ? `Humidity (GPIO ${p.gpio})` : this.dsName(p.mode, p.gpio))
-        : +value;
+      p[key] = value === 'new' ? this.newDatastream(t, key === 'v2' ? 'humidity' : p.mode) : +value;
     });
   }
 
@@ -230,18 +259,50 @@ export class HardwarePanel {
     return typeOk && (!want.writable || !!d.writable);
   }
 
-  private dsName(mode: IoMode, gpio: number) {
-    return { out: 'Output', in: 'Input', analog: 'Analog', pwm: 'Dimmer', servo: 'Servo', dht11: 'Temperature', dht22: 'Temperature', ds18b20: 'Temperature' }[mode] + ` (GPIO ${gpio})`;
+  private spec(purpose: Purpose) {
+    return purpose === 'humidity'
+      ? { dataType: 'double' as const, min: 0, max: 100, unit: '%', decimals: 1, writable: false }
+      : ioMode(purpose).ds;
   }
 
-  /** Adds a datastream suited to the mode on the first free virtual pin; returns that pin. */
-  private newDatastream(t: Template, mode: IoMode | 'humidity', name: string): number {
+  /** "Button 1", "Button 2"…: the first number no other datastream uses. */
+  private uniqueName(t: Template, base: string, self?: Datastream) {
+    const taken = new Set(t.datastreams.filter((d) => d !== self).map((d) => d.name));
+    let n = 1; while (taken.has(`${base} ${n}`)) n++;
+    return `${base} ${n}`;
+  }
+
+  /** Is V`v` used by another pin row (than row `except`) or by a dashboard widget? */
+  private inUse(t: Template, v: number, except = -1) {
+    return (t.io?.pins ?? []).some((q, j) => j !== except && (q.v === v || q.v2 === v))
+      || t.widgets.some((w) => w.pin === v || (w.pins ?? []).includes(v));
+  }
+
+  private reuseOrNew(t: Template, io: IoConfig, row: number, v: number | undefined, purpose: Purpose): number {
+    const d = t.datastreams.find((x) => x.pin === v);
+    const sharedWithPins = d && io.pins!.some((q, j) => j !== row && (q.v === d.pin || q.v2 === d.pin));
+    if (d && !sharedWithPins && AUTO_NAME.test(d.name)) {
+      const base = BASE[purpose];
+      if (!d.name.startsWith(base + ' ') || /GPIO/.test(d.name)) d.name = this.uniqueName(t, base, d);
+      Object.assign(d, this.spec(purpose));
+      return d.pin;
+    }
+    if (d && purpose !== 'humidity' && this.fits(d, purpose)) return d.pin;
+    return this.newDatastream(t, purpose);
+  }
+
+  /** Removes a datastream this tab made when nothing else uses it any more. */
+  private dropIfUnused(t: Template, v: number | undefined) {
+    if (v === undefined || this.inUse(t, v)) return;
+    const i = t.datastreams.findIndex((d) => d.pin === v && AUTO_NAME.test(d.name));
+    if (i >= 0) t.datastreams.splice(i, 1);
+  }
+
+  /** Adds a datastream suited to the use on the first free virtual pin; returns that pin. */
+  private newDatastream(t: Template, purpose: Purpose): number {
     const used = new Set(t.datastreams.map((d) => d.pin));
     let pin = 0; while (used.has(pin)) pin++;
-    const spec = mode === 'humidity'
-      ? { dataType: 'double' as const, min: 0, max: 100, unit: '%', decimals: 1, writable: false }
-      : ioMode(mode).ds;
-    t.datastreams.push({ pin, name, ...spec, color: COLORS[pin % COLORS.length] });
+    t.datastreams.push({ pin, name: this.uniqueName(t, BASE[purpose]), ...this.spec(purpose), color: COLORS[pin % COLORS.length] });
     return pin;
   }
 }
