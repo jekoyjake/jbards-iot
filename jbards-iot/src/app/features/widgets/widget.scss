@@ -1,0 +1,53 @@
+:host { display: flex; flex-direction: column; padding: var(--sp-4); min-height: 0; overflow: hidden; }
+:host.card.hud::before, :host.card.hud::after { border-color: var(--accent); }
+:host.preview .body { pointer-events: none; }
+
+header { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.title { font: 600 var(--fs-xs) var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); flex: 1; }
+.pin { font: 600 10px var(--font-mono); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); padding: 1px 6px; border-radius: 4px; }
+
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fill { flex: 1; min-height: 0; }
+.center { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--sp-3); }
+.col { flex-direction: column; }
+
+.big-num { font: 600 var(--fs-2xl)/1 var(--font-display); letter-spacing: -0.02em; }
+.big-num.xl { font-size: clamp(1.8rem, 3vw, 2.6rem); }
+.big-num small { font: 500 var(--fs-sm) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
+
+.switch.big { width: 72px; height: 38px; }
+.switch.big::after { width: 28px; height: 28px; top: 4px; left: 4px; }
+.switch.big[aria-checked='true']::after { transform: translateX(34px); }
+.state { font: 600 11px var(--font-mono); letter-spacing: .2em; color: var(--text-faint); }
+.state.lit { color: var(--accent); text-shadow: 0 0 12px var(--accent); }
+
+.push {
+  width: 76px; height: 76px; border-radius: 50%; cursor: pointer; color: var(--text-muted);
+  border: 2px solid var(--border-strong); background: radial-gradient(circle at 35% 30%, var(--surface-strong), var(--bg-elev));
+  box-shadow: 0 8px 0 var(--bg-elev), var(--shadow-1); transition: transform 80ms, box-shadow 80ms, color 80ms;
+  display: grid; place-items: center; user-select: none; touch-action: none;
+}
+.push.down { transform: translateY(6px); box-shadow: 0 2px 0 var(--bg-elev), 0 0 30px var(--accent); color: var(--accent); border-color: var(--accent); }
+
+.slider { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-3); }
+
+.value { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: var(--sp-2); }
+
+.led { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #2a3550, #0b1020); border: 2px solid var(--border-strong); transition: all var(--dur-med); }
+.led.lit { background: radial-gradient(circle at 35% 30%, #fff, var(--accent) 45%, color-mix(in srgb, var(--accent) 50%, #000)); border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent), 0 0 50px color-mix(in srgb, var(--accent) 50%, transparent); }
+
+.label-val { font: 600 var(--fs-xl) var(--font-display); text-align: center; color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent); }
+
+.seg { display: flex; padding: 4px; gap: 4px; border-radius: var(--r-md); background: var(--bg-elev); border: 1px solid var(--border); width: 100%; }
+.seg button { flex: 1; height: 36px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-muted); font: 600 var(--fs-sm) var(--font-body); cursor: pointer; transition: all var(--dur-fast); }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent), 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+.color { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); }
+.swatch { width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--surface-strong); transition: background var(--dur-med), box-shadow var(--dur-med); }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.presets button, .custom { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border-strong); cursor: pointer; padding: 0; }
+.presets button.on { outline: 2px solid var(--text); outline-offset: 2px; }
+.custom { position: relative; display: grid; place-items: center; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #fff; overflow: hidden; }
+.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

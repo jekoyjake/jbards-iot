@@ -1,0 +1,24 @@
+# Dependencies & build output
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
+!.env.example
+
+.claude/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Firebase deploy cache
+.firebase/

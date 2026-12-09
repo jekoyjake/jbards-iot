@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>JBards IoT — Design & System Specification</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app-styles.css">
+<style>
+  @page { size: A4; margin: 0; }
+  html, body { background: #05070d; }
+  body::before { display: none; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9.5pt; }
+  .sheet { width: 210mm; height: 297mm; padding: 15mm 15mm 18mm; position: relative; overflow: hidden; page-break-after: always; break-after: page;
+    background: radial-gradient(700px 400px at 100% 0%, rgba(139,92,246,.12), transparent 60%), radial-gradient(600px 400px at 0% 100%, rgba(34,211,238,.08), transparent 60%), #05070d; }
+  .sheet::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(34,211,238,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,.035) 1px, transparent 1px); background-size: 10mm 10mm; }
+  .sheet > * { position: relative; }
+  .folio { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; display: flex; justify-content: space-between; font: 500 7.5pt var(--font-mono); color: var(--text-faint); letter-spacing: .14em; text-transform: uppercase; }
+  .sec { font: 600 8pt var(--font-mono); letter-spacing: .22em; color: var(--c-primary); text-transform: uppercase; margin-bottom: 3mm; }
+  h1.t { font: 600 24pt/1.1 var(--font-display); margin-bottom: 4mm; letter-spacing: -.02em; }
+  h2.t { font: 600 13pt var(--font-display); margin: 6mm 0 3mm; }
+  .lead { color: var(--text-muted); font-size: 11pt; max-width: 150mm; margin-bottom: 6mm; line-height: 1.55; }
+  p { line-height: 1.55; }
+  .muted { color: var(--text-muted); }
+  .cols { display: grid; gap: 5mm; }
+  .c2 { grid-template-columns: 1fr 1fr; } .c3 { grid-template-columns: repeat(3, 1fr); } .c4 { grid-template-columns: repeat(4, 1fr); }
+  .card { padding: 5mm; border-radius: 4mm; backdrop-filter: none; }
+  .shot { width: 100%; border-radius: 3mm; border: 1px solid var(--border-strong); display: block; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .cap { font: 500 8pt var(--font-mono); color: var(--text-faint); margin-top: 2mm; letter-spacing: .04em; }
+  table.spec { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+  table.spec th { text-align: left; font: 600 7.5pt var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); padding: 2mm 2.5mm; border-bottom: 1px solid var(--border-strong); }
+  table.spec td { padding: 1.5mm 2.5mm; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.spec td code { font-size: 8.5pt; color: var(--c-primary); }
+  .sw { height: 22mm; border-radius: 3mm; margin-bottom: 2mm; border: 1px solid rgba(255,255,255,.08); position: relative; }
+  .sw b { position: absolute; right: 2mm; bottom: 2mm; font: 600 7.5pt var(--font-mono); background: rgba(0,0,0,.45); color: #fff; padding: .5mm 1.5mm; border-radius: 1mm; }
+  .swname { font-weight: 600; font-size: 9.5pt; } .swhex { font: 500 8pt var(--font-mono); color: var(--text-muted); }
+  .pill { display: inline-block; font: 600 7.5pt var(--font-mono); padding: .6mm 2mm; border-radius: 9mm; border: 1px solid var(--border-strong); color: var(--text-muted); margin: 0 1mm 1mm 0; }
+  .num { font: 700 30pt/1 var(--font-display); background: var(--grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  ul.tight { margin: 0; padding-left: 4.5mm; } ul.tight li { margin-bottom: 1.3mm; line-height: 1.45; }
+  .toc a { display: flex; gap: 3mm; padding: 2.4mm 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 11pt; }
+  .toc a span:first-child { font: 600 9pt var(--font-mono); color: var(--c-primary); width: 10mm; padding-top: .6mm; }
+  .toc a span:last-child { margin-left: auto; color: var(--text-faint); font: 500 9pt var(--font-mono); }
+  svg text { font-family: 'Inter', sans-serif; }
+  .k { font-family: var(--font-mono); color: var(--c-primary); }
+  .check li::marker { content: '✓  '; color: var(--c-success); }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="sheet" style="display:flex;flex-direction:column;justify-content:space-between;padding:22mm 20mm">
+  <div class="row" style="gap:4mm"><img src="../jbards-iot/public/logo.svg" width="46" height="46" alt=""><div><div style="font:700 16pt var(--font-display)">JBards <span style="color:var(--c-primary)">IoT</span></div><div class="sec" style="margin:0">Platform design system</div></div></div>
+  <div>
+    <div class="sec">Design &amp; system specification · v1.0</div>
+    <h1 style="font:700 46pt/1.02 var(--font-display);letter-spacing:-.03em;margin-bottom:6mm">Build, connect<br>and control <span class="gradient-text">anything.</span></h1>
+    <p class="lead" style="font-size:12.5pt">The complete UX, UI and systems design for JBards IoT: a realtime device platform built with Angular 22 and Supabase, with a futuristic “Quantum HUD” interface, a server-side rule engine and an embedded SDK for ESP32 / ESP8266.</p>
+  </div>
+  <img src="screens/device-dashboard.png" class="shot" style="border-radius:5mm" alt="Device dashboard">
+  <div class="row" style="justify-content:space-between;font:500 8pt var(--font-mono);color:var(--text-faint);letter-spacing:.12em;text-transform:uppercase">
+    <span>Angular 22 · Supabase · ESP32</span><span>December 2026</span>
+  </div>
+</section>
+
+<!-- ============ CONTENTS ============ -->
+<section class="sheet">
+  <div class="sec">Contents</div>
+  <h1 class="t">What’s inside</h1>
+  <div class="toc" style="margin-top:8mm">
+    <a><span>01</span>Product vision, personas &amp; differentiators<span>03</span></a>
+    <a><span>02</span>Design principles<span>04</span></a>
+    <a><span>03</span>Brand &amp; colour system<span>05</span></a>
+    <a><span>04</span>Typography, spacing, shape, elevation &amp; motion<span>06</span></a>
+    <a><span>05</span>Component library<span>07</span></a>
+    <a><span>06</span>Widget library<span>08</span></a>
+    <a><span>07</span>Information architecture &amp; key flows<span>09</span></a>
+    <a><span>08</span>Screens: overview &amp; device dashboard<span>10</span></a>
+    <a><span>09</span>Screens: template builder &amp; automations<span>11</span></a>
+    <a><span>10</span>Screens: provisioning, fleet, events, palette<span>12</span></a>
+    <a><span>11</span>Responsive &amp; light theme<span>13</span></a>
+    <a><span>12</span>System architecture<span>14</span></a>
+    <a><span>13</span>Data model &amp; Row Level Security<span>15</span></a>
+    <a><span>14</span>Device protocol &amp; embedded SDK<span>16</span></a>
+    <a><span>15</span>Rule engine<span>17</span></a>
+    <a><span>16</span>Frontend architecture<span>18</span></a>
+    <a><span>17</span>Accessibility, security &amp; quality checklist<span>19</span></a>
+    <a><span>18</span>Roadmap<span>20</span></a>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>02</span></div>
+</section>
+
+<!-- ============ 01 VISION ============ -->
+<section class="sheet">
+  <div class="sec">01 · Product</div>
+  <h1 class="t">Vision &amp; personas</h1>
+  <p class="lead">JBards IoT lets anyone take a microcontroller from the workbench to a monitored, automated fleet in minutes. Model the product once as a <b>template</b>, provision as many <b>devices</b> as needed, and let <b>automations</b> act on live data 24/7.</p>
+  <div class="cols c3">
+    <div class="card hud"><div class="eyebrow">Persona A</div><h3 style="margin:2mm 0">Maya · Maker</h3><p class="muted text-sm">Builds a greenhouse controller on an ESP32. Wants a dashboard on her phone tonight, without writing a backend.</p><div class="mt-2"><span class="pill">quick-start code</span><span class="pill">widgets</span></div></div>
+    <div class="card hud"><div class="eyebrow">Persona B</div><h3 style="margin:2mm 0">Rafael · Integrator</h3><p class="muted text-sm">Deploys 200 energy meters for clients. Needs templates, tags, rules and webhooks into the client’s systems.</p><div class="mt-2"><span class="pill">templates</span><span class="pill">rules</span><span class="pill">webhooks</span></div></div>
+    <div class="card hud"><div class="eyebrow">Persona C</div><h3 style="margin:2mm 0">Ana · Operator</h3><p class="muted text-sm">Watches a wall screen in a facility. Needs glanceable health, loud alerts and one-click acknowledgement.</p><div class="mt-2"><span class="pill">overview</span><span class="pill">alerts</span><span class="pill">dark HUD</span></div></div>
+  </div>
+
+  <h2 class="t">Beyond Blynk: what “more advanced” means here</h2>
+  <table class="spec">
+    <thead><tr><th>Capability</th><th>Typical IoT dashboard</th><th>JBards IoT</th></tr></thead>
+    <tbody>
+      <tr><td>Backend</td><td>Proprietary cloud, vendor lock-in</td><td>Your own Supabase project (Postgres) — data is SQL you own; self-hostable</td></tr>
+      <tr><td>Automations</td><td>Level-triggered, run in cloud workers</td><td>Edge-triggered rules with cooldown + loop guard, executed <i>inside Postgres</i> triggers and pg_cron</td></tr>
+      <tr><td>History</td><td>Fixed resolutions</td><td>Server-side bucketing (<code>date_bin</code>) + client min/max decimation that keeps peaks, CSV export</td></tr>
+      <tr><td>Dashboard builder</td><td>Drag only</td><td>Drag, resize, gravity compaction, undo, <b>keyboard</b> editing, live inspector, unsaved-change guard</td></tr>
+      <tr><td>Device protocol</td><td>Custom TCP</td><td>One idempotent HTTPS RPC (<code>device_sync</code>) = push + pull + heartbeat; plus a Blynk-style GET API</td></tr>
+      <tr><td>Navigation</td><td>Menus</td><td>Command palette (Ctrl K), Alt+1…6 jumps, deep links for every device / template</td></tr>
+      <tr><td>Zero-setup demo</td><td>Sign-up required</td><td>Full in-browser simulator with physics couplings (pump → soil, relay → power)</td></tr>
+      <tr><td>Accessibility</td><td>Often ignored</td><td>WCAG 2.2 AA tokens, ARIA roles on every control, reduced-motion support</td></tr>
+    </tbody>
+  </table>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>03</span></div>
+</section>
+
+<!-- ============ 02 PRINCIPLES ============ -->
+<section class="sheet">
+  <div class="sec">02 · Principles</div>
+  <h1 class="t">Design principles</h1>
+  <p class="lead">Five rules that settle design debates. When two options conflict, the higher principle wins.</p>
+  <div class="stack" style="gap:4mm">
+    <div class="card row" style="align-items:flex-start;gap:5mm"><span class="num">1</span><div><h3>Live is the default state</h3><p class="muted">Every number on screen is either live or explicitly labelled stale (“last seen 4 min ago”, offline banner). Optimistic writes make controls feel instant; realtime echoes reconcile them.</p></div></div>
+    <div class="card row" style="align-items:flex-start;gap:5mm"><span class="num">2</span><div><h3>Glanceable first, detailed on demand</h3><p class="muted">Overview answers “is anything wrong?” in under two seconds: KPI tiles, status pills, sparklines. Charts, tables and logs live one click deeper.</p></div></div>
+    <div class="card row" style="align-items:flex-start;gap:5mm"><span class="num">3</span><div><h3>Futuristic, never noisy</h3><p class="muted">The HUD language (glass, corner brackets, glow, monospaced eyebrows) is used for <i>structure</i>, not decoration. Colour carries meaning: cyan = interactive/primary, violet = automation, green/amber/red = health.</p></div></div>
+    <div class="card row" style="align-items:flex-start;gap:5mm"><span class="num">4</span><div><h3>Model once, scale to fleets</h3><p class="muted">Configuration lives on the template: datastreams and dashboard. A change to the template updates every device built from it.</p></div></div>
+    <div class="card row" style="align-items:flex-start;gap:5mm"><span class="num">5</span><div><h3>Accessible and safe by construction</h3><p class="muted">Contrast-checked tokens, keyboard paths for every pointer interaction, explicit confirmations for destructive actions, and server-enforced security (RLS) instead of UI-only checks.</p></div></div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>04</span></div>
+</section>
+
+<!-- ============ 03 COLOUR ============ -->
+<section class="sheet">
+  <div class="sec">03 · Brand</div>
+  <h1 class="t">Colour system</h1>
+  <p class="lead">Tokens are CSS custom properties on <code>:root</code> with a <code>[data-theme]</code> override. Contrast ratios below are measured against the dark background <code>#05070D</code> (WCAG 2.2).</p>
+  <div class="cols c4">
+    <div><div class="sw" style="background:#22d3ee"><b>11.1:1</b></div><div class="swname">Quantum Cyan</div><div class="swhex">--c-primary · #22D3EE</div></div>
+    <div><div class="sw" style="background:#8b5cf6"><b>4.8:1</b></div><div class="swname">Plasma Violet</div><div class="swhex">--c-secondary · #8B5CF6</div></div>
+    <div><div class="sw" style="background:#f472b6"><b>7.6:1</b></div><div class="swname">Ion Magenta</div><div class="swhex">--c-accent · #F472B6</div></div>
+    <div><div class="sw" style="background:linear-gradient(135deg,#22d3ee,#8b5cf6)"><b>grad</b></div><div class="swname">Brand gradient</div><div class="swhex">--grad-brand · 135°</div></div>
+    <div><div class="sw" style="background:#34d399"><b>10.5:1</b></div><div class="swname">Success</div><div class="swhex">#34D399 · online, OK</div></div>
+    <div><div class="sw" style="background:#fbbf24"><b>12.1:1</b></div><div class="swname">Warning</div><div class="swhex">#FBBF24 · thresholds</div></div>
+    <div><div class="sw" style="background:#f87171"><b>7.3:1</b></div><div class="swname">Danger</div><div class="swhex">#F87171 · critical</div></div>
+    <div><div class="sw" style="background:#60a5fa"><b>7.9:1</b></div><div class="swname">Info</div><div class="swhex">#60A5FA · events</div></div>
+  </div>
+  <h2 class="t">Neutrals &amp; surfaces</h2>
+  <div class="cols c4">
+    <div><div class="sw" style="background:#05070d"></div><div class="swname">Background</div><div class="swhex">--bg · #05070D</div></div>
+    <div><div class="sw" style="background:#0a0f1c"></div><div class="swname">Elevated</div><div class="swhex">--bg-elev · #0A0F1C</div></div>
+    <div><div class="sw" style="background:rgba(17,24,42,.62);border-color:rgba(125,211,252,.26)"></div><div class="swname">Glass surface</div><div class="swhex">rgba(17,24,42,.62) + blur 14px</div></div>
+    <div><div class="sw" style="background:rgba(125,211,252,.12)"></div><div class="swname">Hairline border</div><div class="swhex">--border · 12% sky</div></div>
+  </div>
+  <h2 class="t">Text roles</h2>
+  <table class="spec">
+    <thead><tr><th>Token</th><th>Dark</th><th>Contrast</th><th>Light</th><th>Contrast</th><th>Usage</th></tr></thead>
+    <tbody>
+      <tr><td><code>--text</code></td><td>#E6F1FF</td><td>17.6:1</td><td>#0B1324</td><td>18.5:1</td><td>Body, headings, values</td></tr>
+      <tr><td><code>--text-muted</code></td><td>#93A4C3</td><td>8.0:1</td><td>#475673</td><td>7.4:1</td><td>Secondary copy, labels</td></tr>
+      <tr><td><code>--text-faint</code></td><td>#7586A6</td><td>5.5:1</td><td>#5B6B86</td><td>5.4:1</td><td>Meta, axes, timestamps</td></tr>
+      <tr><td><code>--c-primary</code></td><td>#22D3EE</td><td>11.1:1</td><td>#0E7490</td><td>5.4:1</td><td>Links, focus, active states</td></tr>
+      <tr><td>Primary button label</td><td colspan="2">#04121A on cyan → 10.5:1</td><td colspan="2">same</td><td>Gradient CTA</td></tr>
+    </tbody>
+  </table>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>05</span></div>
+</section>
+
+<!-- ============ 04 TYPE & TOKENS ============ -->
+<section class="sheet">
+  <div class="sec">04 · Foundations</div>
+  <h1 class="t">Typography &amp; tokens</h1>
+  <div class="cols c3" style="margin-bottom:5mm">
+    <div class="card"><div class="eyebrow">Display</div><div style="font:600 19pt var(--font-display);margin:2mm 0">Space Grotesk</div><p class="muted text-sm">Headings, KPI values, gauge readouts. Geometric, technical, slightly quirky.</p></div>
+    <div class="card"><div class="eyebrow">Body</div><div style="font:600 19pt var(--font-body);margin:2mm 0">Inter</div><p class="muted text-sm">UI copy, forms, tables. Tuned for screens at 13–16 px.</p></div>
+    <div class="card"><div class="eyebrow">Data</div><div style="font:500 17pt var(--font-mono);margin:2mm 0">JetBrains</div><p class="muted text-sm">Eyebrows, pins (V0), tokens, code, axes. Tabular digits stop numbers from jumping.</p></div>
+  </div>
+  <table class="spec">
+    <thead><tr><th>Token</th><th>Size / line</th><th>Sample</th></tr></thead>
+    <tbody>
+      <tr><td><code>--fs-3xl</code></td><td>36 / 1.0</td><td style="font:600 22pt var(--font-display)">27.4 °C</td></tr>
+      <tr><td><code>--fs-2xl</code></td><td>26 / 1.1</td><td style="font:600 17pt var(--font-display)">Greenhouse Alpha</td></tr>
+      <tr><td><code>--fs-xl</code></td><td>20 / 1.3</td><td style="font:600 14pt var(--font-display)">Section heading</td></tr>
+      <tr><td><code>--fs-md</code></td><td>14 / 1.5</td><td>Body copy for forms, tables and descriptions.</td></tr>
+      <tr><td><code>eyebrow</code></td><td>11 / mono / +0.18em</td><td><span class="eyebrow">Mission control</span></td></tr>
+    </tbody>
+  </table>
+  <div class="cols c2 mt-6">
+    <div>
+      <h2 class="t" style="margin-top:0">Spacing (4 pt grid)</h2>
+      <div class="stack" style="gap:2mm">
+        <div class="row"><code style="width:16mm">--sp-1</code><i style="display:block;height:3mm;width:4px;background:var(--c-primary)"></i><span class="muted text-xs">4</span></div>
+        <div class="row"><code style="width:16mm">--sp-2</code><i style="display:block;height:3mm;width:8px;background:var(--c-primary)"></i><span class="muted text-xs">8</span></div>
+        <div class="row"><code style="width:16mm">--sp-4</code><i style="display:block;height:3mm;width:16px;background:var(--c-primary)"></i><span class="muted text-xs">16 · card gap</span></div>
+        <div class="row"><code style="width:16mm">--sp-6</code><i style="display:block;height:3mm;width:24px;background:var(--c-primary)"></i><span class="muted text-xs">24 · section gap</span></div>
+        <div class="row"><code style="width:16mm">--sp-8</code><i style="display:block;height:3mm;width:32px;background:var(--c-primary)"></i><span class="muted text-xs">32 · page gutter</span></div>
+        <div class="row"><code style="width:16mm">--sp-12</code><i style="display:block;height:3mm;width:48px;background:var(--c-primary)"></i><span class="muted text-xs">48</span></div>
+      </div>
+      <h2 class="t">Radius</h2>
+      <div class="row">
+        <div style="width:14mm;height:14mm;border:1px solid var(--c-primary);border-radius:6px"></div>
+        <div style="width:14mm;height:14mm;border:1px solid var(--c-primary);border-radius:10px"></div>
+        <div style="width:14mm;height:14mm;border:1px solid var(--c-primary);border-radius:16px"></div>
+        <div style="width:14mm;height:14mm;border:1px solid var(--c-primary);border-radius:22px"></div>
+      </div>
+      <p class="muted text-xs mt-2">6 · inputs/tags &nbsp; 10 · buttons &nbsp; 16 · cards &nbsp; 22 · modals</p>
+    </div>
+    <div>
+      <h2 class="t" style="margin-top:0">Elevation &amp; glow</h2>
+      <ul class="tight muted">
+        <li><b style="color:var(--text)">Level 0</b>: page background with 40 px HUD grid, masked radially.</li>
+        <li><b style="color:var(--text)">Level 1</b>: glass card: 62% surface, 14 px backdrop blur, hairline border, HUD corner brackets.</li>
+        <li><b style="color:var(--text)">Level 2</b>: hover/popover: deeper shadow, stronger border.</li>
+        <li><b style="color:var(--text)">Focus/active glow</b>: 1 px primary ring + 24 px 22% cyan bloom.</li>
+      </ul>
+      <h2 class="t">Motion</h2>
+      <table class="spec">
+        <tr><td><code>--dur-fast</code></td><td>120 ms</td><td>hover, press</td></tr>
+        <tr><td><code>--dur-med</code></td><td>220 ms</td><td>toggles, modals, layout</td></tr>
+        <tr><td><code>--dur-slow</code></td><td>420 ms</td><td>page enter, gauges</td></tr>
+        <tr><td><code>--ease-out</code></td><td colspan="2">cubic-bezier(.2,.8,.2,1)</td></tr>
+      </table>
+      <p class="muted text-xs mt-2"><code>prefers-reduced-motion</code> collapses all durations to ~0. Route changes use the View Transitions API.</p>
+    </div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>06</span></div>
+</section>
+
+<!-- ============ 05 COMPONENTS ============ -->
+<section class="sheet">
+  <div class="sec">05 · Components</div>
+  <h1 class="t">Component library</h1>
+  <p class="lead">Rendered with the production stylesheet. Every component has hover, focus-visible, active and disabled states.</p>
+  <div class="card" style="margin-bottom:4mm">
+    <div class="eyebrow mb-4">Buttons</div>
+    <div class="row wrap">
+      <button class="btn primary">Add device</button><button class="btn">Secondary</button><button class="btn ghost">Ghost</button>
+      <button class="btn danger">Delete</button><button class="btn" disabled>Disabled</button><button class="btn sm">Small</button>
+    </div>
+  </div>
+  <div class="cols c2" style="margin-bottom:4mm">
+    <div class="card">
+      <div class="eyebrow mb-4">Inputs</div>
+      <div class="stack">
+        <div class="field"><label>Device name</label><input class="input" value="Greenhouse Gamma"></div>
+        <div class="field"><label>Auth token</label><input class="input mono" value="6a834e89ce4c336ae52c7626b1555834"></div>
+        <div class="field"><label>Template</label><select class="input"><option>Smart Greenhouse</option></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow mb-4">Status &amp; feedback</div>
+      <div class="row wrap" style="gap:2mm">
+        <span class="badge online"><i class="dot"></i>online</span><span class="badge offline"><i class="dot"></i>offline</span>
+        <span class="badge warning">warning</span><span class="badge critical">critical</span><span class="badge info">info</span>
+      </div>
+      <div class="row mt-4" style="gap:5mm">
+        <button class="switch" role="switch" aria-checked="true"></button><button class="switch" role="switch" aria-checked="false"></button>
+        <input type="range" class="range" style="--_p:62%;flex:1" value="62">
+      </div>
+      <div class="tabs mt-4" style="margin-bottom:0"><button class="tab active">Dashboard</button><button class="tab">Datastreams</button><button class="tab">Connect</button></div>
+    </div>
+  </div>
+  <div class="cols c3">
+    <div class="card hud kpi"><span class="kpi-label">Devices online</span><span class="kpi-value">4<small style="font:500 12pt var(--font-mono);color:var(--text-faint)">/5</small></span><span class="kpi-delta">80% fleet availability</span></div>
+    <div class="card hud"><div class="eyebrow">HUD card</div><p class="muted text-sm mt-2">Corner brackets mark primary containers. Used for KPIs, widgets and hero forms.</p></div>
+    <div class="card" style="border-left:3px solid var(--c-success)"><strong>Device created</strong><p class="muted text-sm">Toast · aria-live polite · auto-dismiss 2.5–7 s by severity.</p></div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>07</span></div>
+</section>
+
+<!-- ============ 06 WIDGETS ============ -->
+<section class="sheet">
+  <div class="sec">06 · Widgets</div>
+  <h1 class="t">Widget library</h1>
+  <p class="lead">Twelve widgets bind to datastreams (virtual pins V0–V255) on a 12-column grid with 76 px rows. Accent colour comes from the datastream, so the same signal looks the same everywhere.</p>
+  <img src="screens/device-dashboard-full.png" class="shot" style="height:88mm;object-fit:cover;object-position:top" alt="Widgets">
+  <table class="spec mt-4">
+    <thead><tr><th>Widget</th><th>Datastream</th><th>Default size</th><th>Interaction</th><th>ARIA</th></tr></thead>
+    <tbody>
+      <tr><td>Switch</td><td>bool · write</td><td>3×2</td><td>click / Space toggles 0↔1, custom on/off labels</td><td>role=switch, aria-checked</td></tr>
+      <tr><td>Push button</td><td>bool · write</td><td>3×2</td><td>press = 1, release = 0 (pointer + Space)</td><td>aria-pressed</td></tr>
+      <tr><td>Slider</td><td>int/double · write</td><td>6×2</td><td>drag (throttled 120 ms), commit on release</td><td>native range</td></tr>
+      <tr><td>Segmented</td><td>int · write</td><td>4×2</td><td>segment i writes value i</td><td>radiogroup</td></tr>
+      <tr><td>Color picker</td><td>color · write</td><td>3×3</td><td>presets + native picker → #RRGGBB</td><td>labelled buttons</td></tr>
+      <tr><td>Gauge</td><td>number</td><td>3×3</td><td>270° arc, warn/critical colour thresholds</td><td>role=meter</td></tr>
+      <tr><td>Value display</td><td>number</td><td>3×2</td><td>big number + 60-sample sparkline</td><td>text</td></tr>
+      <tr><td>LED · Label</td><td>bool · string</td><td>2×2 · 3×2</td><td>glow when value &gt; 0 · string readout</td><td>role=img / text</td></tr>
+      <tr><td>SuperChart</td><td>numbers (multi)</td><td>6×4</td><td>Live/1h/6h/1d/1w, hover crosshair, CSV export</td><td>role=img + label</td></tr>
+      <tr><td>Terminal</td><td>string · both</td><td>6×4</td><td>send commands, device replies prefixed “&lt;”</td><td>role=log, aria-live</td></tr>
+      <tr><td>Map</td><td>location “lat,lng”</td><td>6×4</td><td>OpenStreetMap embed, dark-mode filter</td><td>titled iframe</td></tr>
+    </tbody>
+  </table>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>08</span></div>
+</section>
+
+<!-- ============ 07 IA & FLOWS ============ -->
+<section class="sheet">
+  <div class="sec">07 · UX</div>
+  <h1 class="t">Information architecture</h1>
+  <svg viewBox="0 0 720 250" width="100%">
+    <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#22d3ee"/></marker></defs>
+    <g font-size="11" fill="#e6f1ff">
+      <rect x="300" y="8" width="120" height="34" rx="8" fill="#0a0f1c" stroke="#22d3ee"/><text x="360" y="30" text-anchor="middle" font-weight="600">App shell</text>
+      <text x="360" y="58" text-anchor="middle" fill="#7586a6" font-size="9">sidebar · topbar · Ctrl K · toasts</text>
+      <g stroke="rgba(125,211,252,.35)" fill="none"><path d="M360 64 V80 H60 V96"/><path d="M360 80 H180 V96"/><path d="M360 80 V96"/><path d="M360 80 H480 V96"/><path d="M360 80 H600 V96"/><path d="M360 80 H690 V96"/></g>
+      <g>
+        <rect x="10" y="96" width="100" height="30" rx="7" fill="#111a2e" stroke="rgba(125,211,252,.3)"/><text x="60" y="115" text-anchor="middle">Overview</text>
+        <rect x="130" y="96" width="100" height="30" rx="7" fill="#111a2e" stroke="rgba(125,211,252,.3)"/><text x="180" y="115" text-anchor="middle">Devices</text>
+        <rect x="310" y="96" width="100" height="30" rx="7" fill="#111a2e" stroke="rgba(125,211,252,.3)"/><text x="360" y="115" text-anchor="middle">Events</text>
+        <rect x="430" y="96" width="100" height="30" rx="7" fill="#111a2e" stroke="rgba(139,92,246,.5)"/><text x="480" y="115" text-anchor="middle">Templates</text>
+        <rect x="550" y="96" width="100" height="30" rx="7" fill="#111a2e" stroke="rgba(139,92,246,.5)"/><text x="600" y="115" text-anchor="middle">Automations</text>
+        <rect x="655" y="96" width="62" height="30" rx="7" fill="#111a2e" stroke="rgba(125,211,252,.3)"/><text x="686" y="115" text-anchor="middle">Settings</text>
+      </g>
+      <g stroke="rgba(125,211,252,.25)" fill="none"><path d="M180 126 V146"/><path d="M480 126 V146"/><path d="M600 126 V146"/></g>
+      <rect x="116" y="146" width="140" height="96" rx="7" fill="#0a0f1c" stroke="rgba(125,211,252,.2)"/>
+      <text x="130" y="164" font-weight="600">Device detail</text>
+      <g fill="#93a4c3" font-size="9.5"><text x="130" y="181">· Dashboard (live)</text><text x="130" y="195">· Datastreams</text><text x="130" y="209">· Connect hardware</text><text x="130" y="223">· Events</text><text x="130" y="237">· Settings / danger zone</text></g>
+      <rect x="412" y="146" width="140" height="70" rx="7" fill="#0a0f1c" stroke="rgba(139,92,246,.3)"/>
+      <text x="422" y="164" font-weight="600">Template editor</text>
+      <g fill="#93a4c3" font-size="9.5"><text x="422" y="181">· Dashboard builder</text><text x="422" y="195">· Datastreams</text><text x="422" y="209">· Info &amp; appearance</text></g>
+      <rect x="565" y="146" width="120" height="44" rx="7" fill="#0a0f1c" stroke="rgba(139,92,246,.3)"/>
+      <text x="575" y="164" font-weight="600">Rule builder</text><text x="575" y="180" fill="#93a4c3" font-size="9.5">WHEN → THEN modal</text>
+      <text x="60" y="146" text-anchor="middle" fill="#7586a6" font-size="9">Alt+1</text><text x="360" y="146" text-anchor="middle" fill="#7586a6" font-size="9">Alt+3</text>
+    </g>
+  </svg>
+  <h2 class="t">Key flow: from unboxing to live dashboard (≈ 3 minutes)</h2>
+  <svg viewBox="0 0 720 100" width="100%">
+    <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#8b5cf6"/></marker></defs>
+    <g font-size="10.5" fill="#e6f1ff">
+      <g>
+        <rect x="4" y="20" width="128" height="70" rx="10" fill="#0a0f1c" stroke="#22d3ee"/><text x="16" y="40" fill="#22d3ee" font-family="JetBrains Mono" font-size="9">STEP 1</text><text x="16" y="58" font-weight="600">Create template</text><text x="16" y="74" fill="#93a4c3" font-size="9">datastreams V0…Vn</text>
+        <rect x="150" y="20" width="128" height="70" rx="10" fill="#0a0f1c" stroke="#22d3ee"/><text x="162" y="40" fill="#22d3ee" font-family="JetBrains Mono" font-size="9">STEP 2</text><text x="162" y="58" font-weight="600">Design dashboard</text><text x="162" y="74" fill="#93a4c3" font-size="9">drag widgets, bind pins</text>
+        <rect x="296" y="20" width="128" height="70" rx="10" fill="#0a0f1c" stroke="#22d3ee"/><text x="308" y="40" fill="#22d3ee" font-family="JetBrains Mono" font-size="9">STEP 3</text><text x="308" y="58" font-weight="600">Add device</text><text x="308" y="74" fill="#93a4c3" font-size="9">auth token generated</text>
+        <rect x="442" y="20" width="128" height="70" rx="10" fill="#0a0f1c" stroke="#22d3ee"/><text x="454" y="40" fill="#22d3ee" font-family="JetBrains Mono" font-size="9">STEP 4</text><text x="454" y="58" font-weight="600">Flash firmware</text><text x="454" y="74" fill="#93a4c3" font-size="9">copy generated sketch</text>
+        <rect x="588" y="20" width="128" height="70" rx="10" fill="#0f1a1a" stroke="#34d399"/><text x="600" y="40" fill="#34d399" font-family="JetBrains Mono" font-size="9">DONE</text><text x="600" y="58" font-weight="600">Device online</text><text x="600" y="74" fill="#93a4c3" font-size="9">event + live widgets</text>
+      </g>
+      <g stroke="#8b5cf6" stroke-width="1.5" marker-end="url(#a2)"><line x1="132" y1="55" x2="148" y2="55"/><line x1="278" y1="55" x2="294" y2="55"/><line x1="424" y1="55" x2="440" y2="55"/><line x1="570" y1="55" x2="586" y2="55"/></g>
+    </g>
+  </svg>
+  <p class="muted text-sm">Empty states always point to the next step (no devices → “Create a template first”). After creating a device the user lands on <b style="color:var(--c-primary)">Connect hardware</b> with the token already filled into Arduino, MicroPython and cURL snippets, so credentials never need to be copied by hand.</p>
+  <h2 class="t">Interaction patterns</h2>
+  <div class="cols c3 text-sm">
+    <div class="card"><b>Optimistic control</b><p class="muted mt-2">Write local state first, then persist; realtime echo reconciles. Errors roll back via toast.</p></div>
+    <div class="card"><b>Draft &amp; save</b><p class="muted mt-2">Template edits form a draft with undo (50 steps), “Unsaved changes” pill, Ctrl S, leave-page guard.</p></div>
+    <div class="card"><b>Confirm the irreversible</b><p class="muted mt-2">Delete device / template and token rotation ask for confirmation and say what will be lost.</p></div>
+  </div>
+  <h2 class="t">State design</h2>
+  <table class="spec">
+    <thead><tr><th>State</th><th>Treatment</th></tr></thead>
+    <tbody>
+      <tr><td>Loading</td><td>Shimmer skeletons that match the final layout (4 KPI tiles + content block); no spinners on full pages.</td></tr>
+      <tr><td>Empty</td><td>Icon, one-line explanation and a single primary action (“Add your first device”).</td></tr>
+      <tr><td>Waiting for data</td><td>Charts show “Waiting for data…”; values show an em dash (—), never a fake zero.</td></tr>
+      <tr><td>Offline device</td><td>Grey pill, “last seen” time, amber banner on the dashboard; writes are queued until the device reconnects.</td></tr>
+      <tr><td>Error</td><td>Toast with the server message; optimistic changes roll back; forms keep the user’s input.</td></tr>
+      <tr><td>Unsaved</td><td>Amber “Unsaved changes” pill, Discard / Save, and a browser prompt before leaving.</td></tr>
+    </tbody>
+  </table>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>09</span></div>
+</section>
+
+<!-- ============ 08 SCREENS A ============ -->
+<section class="sheet">
+  <div class="sec">08 · Screens</div>
+  <h1 class="t">Overview &amp; device dashboard</h1>
+  <img src="screens/overview.png" class="shot" alt="Overview">
+  <p class="cap">OVERVIEW — KPI tiles (availability, throughput, alerts, rules), live fleet cards with primary-metric sparkline, event stream.</p>
+  <img src="screens/device-dashboard.png" class="shot mt-4" style="height:100mm;object-fit:cover;object-position:top" alt="Device">
+  <p class="cap">DEVICE DASHBOARD — template-driven widgets bound to live pins; header shows template, hardware, last seen, IP.</p>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>10</span></div>
+</section>
+
+<!-- ============ 09 SCREENS B ============ -->
+<section class="sheet">
+  <div class="sec">08 · Screens</div>
+  <h1 class="t">Template builder &amp; automations</h1>
+  <img src="screens/template-editor.png" class="shot" alt="Template editor">
+  <p class="cap">TEMPLATE BUILDER — widget box · 12-col canvas with drag / resize / gravity compaction · inspector bound to the selected widget.</p>
+  <div class="cols c2 mt-4">
+    <div><img src="screens/automations.png" class="shot" alt="Automations"><p class="cap">AUTOMATIONS — WHEN → THEN flow cards with animated data wire; disabled rules fade.</p></div>
+    <div><img src="screens/automation-editor.png" class="shot" alt="Rule builder"><p class="cap">RULE BUILDER — sensor / schedule / status triggers; control, notify, webhook actions.</p></div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>11</span></div>
+</section>
+
+<!-- ============ 10 SCREENS C ============ -->
+<section class="sheet">
+  <div class="sec">08 · Screens</div>
+  <h1 class="t">Provisioning, fleet &amp; navigation</h1>
+  <img src="screens/connect.png" class="shot" style="height:92mm;object-fit:cover;object-position:top" alt="Connect">
+  <p class="cap">CONNECT HARDWARE — masked token with reveal/copy, endpoint, generated firmware in three languages.</p>
+  <div class="cols c2 mt-4">
+    <div><img src="screens/devices.png" class="shot" alt="Devices"><p class="cap">DEVICES — search, status segment, template filter, keyboard-navigable rows.</p></div>
+    <div><img src="screens/events.png" class="shot" alt="Events"><p class="cap">EVENTS — severity filters, acknowledge one or all.</p></div>
+    <div><img src="screens/palette.png" class="shot" alt="Command palette"><p class="cap">COMMAND PALETTE — Ctrl K, fuzzy search across pages, devices, templates and actions.</p></div>
+    <div><img src="screens/login.png" class="shot" alt="Login"><p class="cap">SIGN-IN — orbiting device constellation; demo mode lets anyone try it in one click.</p></div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>12</span></div>
+</section>
+
+<!-- ============ 11 RESPONSIVE ============ -->
+<section class="sheet">
+  <div class="sec">08 · Screens</div>
+  <h1 class="t">Responsive &amp; light theme</h1>
+  <div class="cols" style="grid-template-columns: 1fr 1fr 2.2fr; align-items:start">
+    <div><img src="screens/mobile-overview.png" class="shot" alt="Mobile overview"><p class="cap">MOBILE · 390 px</p></div>
+    <div><img src="screens/mobile-device.png" class="shot" alt="Mobile device"><p class="cap">Widgets stack in reading order</p></div>
+    <div>
+      <table class="spec">
+        <thead><tr><th>Breakpoint</th><th>Behaviour</th></tr></thead>
+        <tbody>
+          <tr><td>≥ 1280</td><td>Sidebar + 3-pane builder (palette · canvas · inspector)</td></tr>
+          <tr><td>1100–1280</td><td>KPIs 2×2; inspector moves under the canvas</td></tr>
+          <tr><td>960</td><td>Sidebar becomes an off-canvas drawer with scrim; search collapses to icon</td></tr>
+          <tr><td>&lt; 720</td><td>Single-column pages, 2-col KPIs, 16 px gutters</td></tr>
+          <tr><td>&lt; 640 (grid)</td><td>Dashboard grid switches to a stacked list ordered by (y, x); widget height clamped 2–4 rows</td></tr>
+        </tbody>
+      </table>
+      <p class="muted text-sm mt-4">Touch targets are ≥ 38 px (buttons) / 44 px (switch, push button). Inputs use 16 px text on mobile to prevent iOS zoom.</p>
+    </div>
+  </div>
+  <img src="screens/light.png" class="shot mt-6" alt="Light theme">
+  <p class="cap">LIGHT THEME — same components, re-tokenised for daylight; all text roles ≥ 5.4:1.</p>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>13</span></div>
+</section>
+
+<!-- ============ 12 ARCHITECTURE ============ -->
+<section class="sheet">
+  <div class="sec">12 · Systems</div>
+  <h1 class="t">System architecture</h1>
+  <p class="lead">Three tiers. The browser never talks to devices directly; Postgres is the single source of truth and the event bus.</p>
+  <svg viewBox="0 0 720 384" width="100%">
+    <defs>
+      <marker id="m1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#22d3ee"/></marker>
+      <marker id="m2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#8b5cf6"/></marker>
+    </defs>
+    <g font-size="10.5" fill="#e6f1ff">
+      <!-- Client -->
+      <rect x="10" y="20" width="190" height="320" rx="14" fill="#0a0f1c" stroke="#22d3ee"/>
+      <text x="24" y="44" font-family="JetBrains Mono" font-size="9" fill="#22d3ee">CLIENT · ANGULAR 22</text>
+      <g font-size="10">
+        <rect x="24" y="56" width="162" height="34" rx="7" fill="#111a2e"/><text x="34" y="77">UI · OnPush · zoneless</text>
+        <rect x="24" y="98" width="162" height="34" rx="7" fill="#111a2e"/><text x="34" y="119">IotStore · signals</text>
+        <rect x="24" y="140" width="162" height="34" rx="7" fill="#111a2e" stroke="#8b5cf6"/><text x="34" y="161">IotBackend port</text>
+        <rect x="24" y="182" width="76" height="40" rx="7" fill="#111a2e"/><text x="32" y="200">Supabase</text><text x="32" y="214" fill="#93a4c3" font-size="9">adapter</text>
+        <rect x="110" y="182" width="76" height="40" rx="7" fill="#111a2e"/><text x="118" y="200">Demo</text><text x="118" y="214" fill="#93a4c3" font-size="9">simulator</text>
+        <text x="24" y="250" fill="#93a4c3" font-size="9">Lazy routes · command palette</text>
+        <text x="24" y="264" fill="#93a4c3" font-size="9">SVG charts (no chart lib)</text>
+        <text x="24" y="278" fill="#93a4c3" font-size="9">Theme + toast services</text>
+      </g>
+      <!-- Supabase -->
+      <rect x="250" y="20" width="250" height="320" rx="14" fill="#0a0f1c" stroke="#34d399"/>
+      <text x="264" y="44" font-family="JetBrains Mono" font-size="9" fill="#34d399">SUPABASE</text>
+      <g font-size="10">
+        <rect x="264" y="56" width="104" height="34" rx="7" fill="#111a2e"/><text x="274" y="77">Auth (JWT)</text>
+        <rect x="382" y="56" width="104" height="34" rx="7" fill="#111a2e"/><text x="392" y="77">Realtime (WS)</text>
+        <rect x="264" y="98" width="104" height="34" rx="7" fill="#111a2e"/><text x="274" y="119">PostgREST</text>
+        <rect x="382" y="98" width="104" height="34" rx="7" fill="#111a2e"/><text x="392" y="119">Edge Function</text>
+        <rect x="264" y="146" width="222" height="132" rx="10" fill="#0d1526" stroke="rgba(52,211,153,.45)"/>
+        <text x="276" y="166" font-weight="600">Postgres 15 + RLS</text>
+        <text x="276" y="184" fill="#93a4c3" font-size="9">templates · devices · device_state</text>
+        <text x="276" y="198" fill="#93a4c3" font-size="9">telemetry · events · automations</text>
+        <text x="276" y="218" fill="#e6f1ff" font-size="9.5">⚙ trigger on device_state → history + rules</text>
+        <text x="276" y="234" fill="#e6f1ff" font-size="9.5">⏱ pg_cron → offline detection, schedules</text>
+        <text x="276" y="250" fill="#e6f1ff" font-size="9.5">↗ pg_net → outbound webhooks</text>
+        <text x="276" y="266" fill="#e6f1ff" font-size="9.5">ƒ device_sync() SECURITY DEFINER</text>
+      </g>
+      <!-- Devices -->
+      <rect x="550" y="20" width="160" height="200" rx="14" fill="#0a0f1c" stroke="#fbbf24"/>
+      <text x="564" y="44" font-family="JetBrains Mono" font-size="9" fill="#fbbf24">EDGE DEVICES</text>
+      <g font-size="10">
+        <rect x="564" y="56" width="132" height="30" rx="7" fill="#111a2e"/><text x="574" y="75">ESP32 · JBardsIoT SDK</text>
+        <rect x="564" y="94" width="132" height="30" rx="7" fill="#111a2e"/><text x="574" y="113">ESP8266 · SDK</text>
+        <rect x="564" y="132" width="132" height="30" rx="7" fill="#111a2e"/><text x="574" y="151">Pico W · MicroPython</text>
+        <rect x="564" y="170" width="132" height="30" rx="7" fill="#111a2e"/><text x="574" y="189">Any HTTP client</text>
+      </g>
+      <rect x="550" y="250" width="160" height="90" rx="14" fill="#0a0f1c" stroke="#f472b6"/>
+      <text x="564" y="274" font-family="JetBrains Mono" font-size="9" fill="#f472b6">INTEGRATIONS</text>
+      <text x="564" y="296" font-size="10">Webhooks (Slack, n8n,</text><text x="564" y="310" font-size="10">Zapier, custom APIs)</text>
+      <!-- arrows -->
+      <g stroke-width="1.6" fill="none">
+        <path d="M200 90 H262" stroke="#22d3ee" marker-end="url(#m1)"/><text x="206" y="84" font-size="8.5" fill="#22d3ee">HTTPS (JWT)</text>
+        <path d="M380 70 C 330 10, 230 10, 202 60" stroke="#8b5cf6" stroke-dasharray="4 3" marker-end="url(#m2)"/><text x="244" y="18" font-size="8.5" fill="#8b5cf6">postgres_changes</text>
+        <path d="M562 115 H488" stroke="#fbbf24" marker-end="url(#m1)"/><text x="500" y="108" font-size="8.5" fill="#fbbf24">GET API</text>
+        <path d="M562 72 C 520 72, 520 112, 370 112" stroke="#fbbf24" marker-end="url(#m1)"/><text x="505" y="48" font-size="8.5" fill="#fbbf24">RPC</text><text x="505" y="58" font-size="8.5" fill="#fbbf24">device_sync</text>
+        <path d="M486 250 C 520 250, 520 290, 548 290" stroke="#f472b6" marker-end="url(#m1)"/>
+      </g>
+      <text x="10" y="362" font-size="9.5" fill="#93a4c3">Write path: device → device_sync() → device_state upsert → trigger (telemetry + rules)</text><text x="10" y="376" font-size="9.5" fill="#93a4c3">→ Realtime broadcast → IotStore signal → widget re-render (typically 100–300 ms end-to-end).</text>
+    </g>
+  </svg>
+  <h2 class="t">Technology choices</h2>
+  <table class="spec">
+    <thead><tr><th>Concern</th><th>Choice</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Database</td><td>Supabase Postgres</td><td>Relational integrity, JSONB for config, SQL triggers as a rule engine, open source, self-hostable.</td></tr>
+      <tr><td>Auth</td><td>Supabase Auth (JWT)</td><td>Email/password + magic links; JWT claims feed RLS directly through <code>auth.uid()</code>.</td></tr>
+      <tr><td>Realtime</td><td>postgres_changes over WebSocket</td><td>Database changes are the event stream: no separate broker, RLS-filtered per user.</td></tr>
+      <tr><td>Device ingress</td><td>PostgREST RPC + Edge Function</td><td>Stateless HTTPS works through NAT, proxies and captive networks; trivial on any MCU.</td></tr>
+      <tr><td>Scheduling</td><td>pg_cron</td><td>Offline detection, schedule rules and retention without extra workers.</td></tr>
+      <tr><td>Frontend</td><td>Angular 22 (zoneless, signals)</td><td>Fine-grained reactivity for hundreds of live values; strong typing; first-class lazy loading.</td></tr>
+      <tr><td>Hosting</td><td>Any static host / CDN</td><td>The SPA is static files; Supabase URL and key can be set at build time or in Settings.</td></tr>
+    </tbody>
+  </table>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>14</span></div>
+</section>
+
+<!-- ============ 13 DATA MODEL ============ -->
+<section class="sheet">
+  <div class="sec">13 · Systems</div>
+  <h1 class="t">Data model &amp; security</h1>
+  <svg viewBox="0 0 720 330" width="100%">
+    <g font-size="9.5" fill="#e6f1ff" font-family="JetBrains Mono">
+      <g><rect x="10" y="10" width="160" height="120" rx="8" fill="#0a0f1c" stroke="#8b5cf6"/><rect x="10" y="10" width="160" height="24" rx="8" fill="rgba(139,92,246,.25)"/><text x="20" y="26" font-weight="600">templates</text>
+        <text x="20" y="48">id uuid PK</text><text x="20" y="62">owner_id → auth.users</text><text x="20" y="76">name, hardware, color</text><text x="20" y="90" fill="#22d3ee">datastreams jsonb[]</text><text x="20" y="104" fill="#22d3ee">widgets jsonb[]</text><text x="20" y="118">updated_at</text></g>
+      <g><rect x="250" y="10" width="190" height="150" rx="8" fill="#0a0f1c" stroke="#22d3ee"/><rect x="250" y="10" width="190" height="24" rx="8" fill="rgba(34,211,238,.2)"/><text x="260" y="26" font-weight="600">devices</text>
+        <text x="260" y="48">id uuid PK</text><text x="260" y="62">owner_id, template_id FK</text><text x="260" y="76" fill="#fbbf24">auth_token text UNIQUE</text><text x="260" y="90">status online|offline</text><text x="260" y="104">last_seen_at, firmware</text><text x="260" y="118">ip, lat, lng</text><text x="260" y="132">tags text[]</text></g>
+      <g><rect x="520" y="10" width="190" height="96" rx="8" fill="#0a0f1c" stroke="#34d399"/><rect x="520" y="10" width="190" height="24" rx="8" fill="rgba(52,211,153,.2)"/><text x="530" y="26" font-weight="600">device_state</text>
+        <text x="530" y="48">PK (device_id, pin 0–255)</text><text x="530" y="62">value text ≤ 1024</text><text x="530" y="76">source app|device|automation</text><text x="530" y="90">updated_at</text></g>
+      <g><rect x="520" y="140" width="190" height="96" rx="8" fill="#0a0f1c" stroke="#34d399"/><rect x="520" y="140" width="190" height="24" rx="8" fill="rgba(52,211,153,.2)"/><text x="530" y="156" font-weight="600">telemetry</text>
+        <text x="530" y="178">id bigint identity</text><text x="530" y="192">device_id, pin</text><text x="530" y="206">value_num | value_text</text><text x="530" y="220">ts · idx(device,pin,ts↓)</text></g>
+      <g><rect x="250" y="200" width="190" height="96" rx="8" fill="#0a0f1c" stroke="#f87171"/><rect x="250" y="200" width="190" height="24" rx="8" fill="rgba(248,113,113,.2)"/><text x="260" y="216" font-weight="600">events</text>
+        <text x="260" y="238">owner_id, device_id?</text><text x="260" y="252">level info|warning|critical</text><text x="260" y="266">code, message</text><text x="260" y="280">acknowledged</text></g>
+      <g><rect x="10" y="180" width="170" height="110" rx="8" fill="#0a0f1c" stroke="#8b5cf6"/><rect x="10" y="180" width="170" height="24" rx="8" fill="rgba(139,92,246,.25)"/><text x="20" y="196" font-weight="600">automations</text>
+        <text x="20" y="218">owner_id, name, enabled</text><text x="20" y="232" fill="#22d3ee">trigger jsonb</text><text x="20" y="246" fill="#22d3ee">actions jsonb[]</text><text x="20" y="260">cooldown_sec</text><text x="20" y="274">last_triggered_at</text></g>
+      <g stroke="rgba(125,211,252,.5)" fill="none" stroke-width="1.3">
+        <path d="M170 70 H250"/><path d="M440 58 H520"/><path d="M440 100 C 480 100, 480 188, 520 188"/><path d="M345 160 V200"/><path d="M180 235 C 215 235, 215 100, 250 100" stroke-dasharray="4 3"/>
+      </g>
+      <g fill="#7586a6" font-size="8.5"><text x="196" y="64">1 : N</text><text x="466" y="52">1 : N</text><text x="470" y="150">1 : N</text><text x="352" y="184">1 : N</text><text x="186" y="168">refs (json)</text></g>
+    </g>
+  </svg>
+  <div class="cols c2">
+    <div>
+      <h2 class="t" style="margin-top:2mm">Why JSON for template config?</h2>
+      <p class="muted text-sm">Datastreams and widgets are versioned and saved <i>together</i> as one document (like a design file). They are read with the template, never queried independently, and validated with <code>jsonb_typeof</code> checks. Hot, high-volume data (state, telemetry) stays fully relational and indexed.</p>
+      <h2 class="t">Scaling notes</h2>
+      <ul class="tight muted text-sm"><li>Telemetry → TimescaleDB hypertable or monthly partitions past ~50 M rows.</li><li><code>prune_telemetry(30)</code> retention job via pg_cron.</li><li>Charts query <code>telemetry_series()</code> (≈ 240 buckets) instead of raw rows.</li></ul>
+    </div>
+    <div>
+      <h2 class="t" style="margin-top:2mm">Row Level Security</h2>
+      <table class="spec">
+        <tr><td>templates, devices, events, automations</td><td><code>owner_id = auth.uid()</code></td></tr>
+        <tr><td>device_state</td><td>owner of parent device (read/write)</td></tr>
+        <tr><td>telemetry</td><td>owner of parent device (read only); written by trigger</td></tr>
+        <tr><td>device_sync()</td><td>anon may execute; device token is the credential</td></tr>
+        <tr><td>cron / rule functions</td><td>EXECUTE revoked from anon &amp; authenticated</td></tr>
+      </table>
+      <p class="muted text-xs mt-2">Rule actions can only target devices owned by the rule’s owner (enforced in SQL), so a crafted rule cannot write to someone else’s device.</p>
+    </div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>15</span></div>
+</section>
+
+<!-- ============ 14 PROTOCOL ============ -->
+<section class="sheet">
+  <div class="sec">14 · Embedded</div>
+  <h1 class="t">Device protocol &amp; SDK</h1>
+  <p class="lead">One idempotent call does push, pull and heartbeat, which suits sleepy, flaky microcontroller links: no long-lived socket, no broker to run.</p>
+  <svg viewBox="0 0 720 250" width="100%">
+    <defs><marker id="s1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#22d3ee"/></marker><marker id="s2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#34d399"/></marker></defs>
+    <g font-size="10" fill="#e6f1ff">
+      <g text-anchor="middle" font-weight="600"><rect x="40" y="6" width="120" height="26" rx="6" fill="#111a2e" stroke="#fbbf24"/><text x="100" y="23">ESP32</text>
+        <rect x="300" y="6" width="120" height="26" rx="6" fill="#111a2e" stroke="#34d399"/><text x="360" y="23">device_sync()</text>
+        <rect x="560" y="6" width="120" height="26" rx="6" fill="#111a2e" stroke="#22d3ee"/><text x="620" y="23">Browser</text></g>
+      <g stroke="rgba(125,211,252,.25)" stroke-dasharray="3 4"><line x1="100" y1="32" x2="100" y2="245"/><line x1="360" y1="32" x2="360" y2="245"/><line x1="620" y1="32" x2="620" y2="245"/></g>
+      <line x1="100" y1="55" x2="356" y2="55" stroke="#22d3ee" marker-end="url(#s1)"/><text x="110" y="50" font-family="JetBrains Mono" font-size="8.5">POST {token, values:{V0:24.6}, since:null, meta}</text>
+      <line x1="360" y1="78" x2="104" y2="78" stroke="#34d399" marker-end="url(#s2)"/><text x="120" y="92" font-family="JetBrains Mono" font-size="8.5" fill="#93a4c3">{server_time:T1, pins:{…all…}}  ← boot restore</text>
+      <line x1="360" y1="110" x2="616" y2="110" stroke="#8b5cf6" stroke-dasharray="4 3" marker-end="url(#s1)"/><text x="372" y="105" font-family="JetBrains Mono" font-size="8.5">realtime: V0 = 24.6</text>
+      <line x1="620" y1="140" x2="364" y2="140" stroke="#22d3ee" marker-end="url(#s1)"/><text x="380" y="135" font-family="JetBrains Mono" font-size="8.5">upsert device_state V3 = 1 (source app)</text>
+      <line x1="100" y1="175" x2="356" y2="175" stroke="#22d3ee" marker-end="url(#s1)"/><text x="110" y="170" font-family="JetBrains Mono" font-size="8.5">POST {values:{}, since:T1}   (every 1 s)</text>
+      <line x1="360" y1="198" x2="104" y2="198" stroke="#34d399" marker-end="url(#s2)"/><text x="120" y="212" font-family="JetBrains Mono" font-size="8.5" fill="#93a4c3">{server_time:T2, pins:{V3:"1"}} → onWrite(V3)</text>
+      <text x="380" y="236" font-size="9" fill="#93a4c3">Device writes are never echoed back (source ≠ device filter).</text>
+    </g>
+  </svg>
+  <div class="cols c2">
+    <div>
+      <h2 class="t" style="margin-top:2mm">SDK API (C++)</h2>
+<pre class="code" style="font-size:8pt;white-space:pre">JBardsIoT jb(URL, ANON_KEY, TOKEN);
+
+jb.onWrite(V3, [](const JBParam&amp; p) {
+  digitalWrite(PUMP, p.asBool());
+});
+jb.setFirmwareVersion("2.4.1");
+jb.begin(ssid, pass);       // WiFi + full sync
+
+void loop() {
+  jb.run();                 // non-blocking
+  jb.virtualWrite(V0, temp, 1);
+}</pre>
+    </div>
+    <div>
+      <h2 class="t" style="margin-top:2mm">Embedded design decisions</h2>
+      <ul class="tight muted text-sm">
+        <li><b style="color:var(--text)">Change-only push</b>: identical values are dropped on-device; dirty bitset per pin.</li>
+        <li><b style="color:var(--text)">Rate limits</b>: ≥ 250 ms between pushes, 1 s poll (configurable).</li>
+        <li><b style="color:var(--text)">Exponential backoff</b>: 2 s → 60 s on HTTP errors; 401 enters Error state.</li>
+        <li><b style="color:var(--text)">WiFi watchdog</b>: reconnect every 10 s while down; onConnect / onDisconnect callbacks.</li>
+        <li><b style="color:var(--text)">Bounded RAM</b>: fixed arrays (JB_MAX_PINS = 64), no heap growth per message.</li>
+        <li><b style="color:var(--text)">TLS</b>: setCACert() to pin the Supabase CA in production.</li>
+      </ul>
+      <h2 class="t">HTTP GET API (Edge Function)</h2>
+      <p class="mono text-xs muted">/update?token=…&amp;V0=24.6 · /get?token=…&amp;V3 · /isHardwareConnected?token=…</p>
+    </div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>16</span></div>
+</section>
+
+<!-- ============ 15 RULE ENGINE ============ -->
+<section class="sheet">
+  <div class="sec">15 · Systems</div>
+  <h1 class="t">Rule engine</h1>
+  <p class="lead">Rules execute where the data lands, inside the <code>device_state</code> trigger, so they fire with no browser open and add no extra infrastructure.</p>
+  <table class="spec">
+    <thead><tr><th>Trigger</th><th>Evaluated by</th><th>Semantics</th></tr></thead>
+    <tbody>
+      <tr><td><b>Sensor value</b> (device, pin, op, value)</td><td>AFTER INSERT/UPDATE trigger</td><td>Edge-triggered: fires when the condition goes false → true (old vs new), then respects <code>cooldown_sec</code>.</td></tr>
+      <tr><td><b>Schedule</b> (HH:MM, days, IANA tz)</td><td><code>run_scheduled_automations()</code> each minute (pg_cron)</td><td>Fires once per matching minute in the rule’s own timezone.</td></tr>
+      <tr><td><b>Device status</b> (online / offline)</td><td><code>device_sync()</code> + <code>mark_offline_devices(60)</code></td><td>Offline after 60 s without a sync; emits DEVICE_ONLINE / OFFLINE events.</td></tr>
+    </tbody>
+  </table>
+  <h2 class="t">Actions</h2>
+  <div class="cols c3 text-sm">
+    <div class="card" style="box-shadow: inset 3px 0 0 var(--c-secondary)"><b>Control device</b><p class="muted mt-2">Upserts <code>device_state</code> with source = automation. Can chain into other rules.</p></div>
+    <div class="card" style="box-shadow: inset 3px 0 0 var(--c-secondary)"><b>Notify</b><p class="muted mt-2">Inserts an event (info / warning / critical) → realtime toast + alert badge.</p></div>
+    <div class="card" style="box-shadow: inset 3px 0 0 var(--c-secondary)"><b>Webhook</b><p class="muted mt-2">pg_net async POST with rule, device and timestamp; failures become warning events.</p></div>
+  </div>
+  <h2 class="t">Safety rails</h2>
+  <ul class="tight muted">
+    <li><b style="color:var(--text)">Loop guard</b>: chained rules stop at <code>pg_trigger_depth() &gt; 3</code>, so A→B→A cycles cannot run away.</li>
+    <li><b style="color:var(--text)">Ownership check</b>: set_pin targets are joined against <code>devices.owner_id = rule.owner_id</code>.</li>
+    <li><b style="color:var(--text)">Cooldown</b>: per-rule minimum interval; prevents flapping sensors from spamming.</li>
+    <li><b style="color:var(--text)">Parity</b>: the demo simulator implements identical semantics in TypeScript, so behaviour seen in the demo is what production does.</li>
+  </ul>
+  <h2 class="t">Example</h2>
+<pre class="code" style="font-size:8.5pt">{ "trigger": { "type": "datastream", "deviceId": "…alpha", "pin": 2, "op": "&lt;", "value": 30 },
+  "actions": [ { "type": "set_pin", "deviceId": "…alpha", "pin": 3, "value": "1" },
+               { "type": "notify", "level": "info", "message": "Soil below 30% — pump started" } ],
+  "cooldown_sec": 60 }</pre>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>17</span></div>
+</section>
+
+<!-- ============ 16 FRONTEND ============ -->
+<section class="sheet">
+  <div class="sec">16 · Engineering</div>
+  <h1 class="t">Frontend architecture</h1>
+  <div class="cols c2">
+    <div>
+      <h2 class="t" style="margin-top:0">Decisions</h2>
+      <ul class="tight muted text-sm">
+        <li><b style="color:var(--text)">Angular 22, zoneless + signals.</b> Change detection is driven by signals; every component is OnPush. No zone.js in the bundle.</li>
+        <li><b style="color:var(--text)">Hexagonal data layer.</b> <code>IotBackend</code> interface with Supabase and Demo adapters, chosen at bootstrap by an InjectionToken factory. UI code has no Supabase imports.</li>
+        <li><b style="color:var(--text)">Single signal store.</b> <code>IotStore</code> holds templates, devices, state, events and automations; computed maps give O(1) lookups; realtime patches state immutably.</li>
+        <li><b style="color:var(--text)">Lazy routes per feature</b> with component input binding (<code>:id</code> → <code>input()</code>), view transitions and scroll restoration.</li>
+        <li><b style="color:var(--text)">Zero UI dependencies.</b> Icons, gauges, charts, grid and drag-drop are hand-built SVG/TS: small bundle, full design control.</li>
+        <li><b style="color:var(--text)">Strict TypeScript + strictTemplates</b>, typed discriminated unions for triggers and actions.</li>
+        <li><b style="color:var(--text)">Performance.</b> Chart min/max decimation (≤ 2 points per px), slider write throttling, 60-sample sparkline ring buffer, ResizeObserver-driven layout.</li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="t" style="margin-top:0">Source layout</h2>
+<pre class="code" style="font-size:7.8pt;line-height:1.5">jbards-iot/src/app
+├─ core/
+│  ├─ models.ts            domain types, widget catalog
+│  ├─ config.ts            optional build-time Supabase
+│  ├─ backend/
+│  │  ├─ backend.ts        IotBackend port + token
+│  │  ├─ supabase-backend.ts
+│  │  ├─ demo-backend.ts   simulator + rule engine
+│  │  └─ demo-seed.ts
+│  └─ services/            iot-store, auth+guards,
+│                          theme, toast
+├─ layout/                 shell, command palette
+├─ shared/                 icon, charts, time-ago
+└─ features/
+   ├─ auth/  overview/  events/  settings/
+   ├─ devices/   list, detail, provision, snippets
+   ├─ templates/ list, editor (builder)
+   ├─ widgets/   widget, parts, dashboard-grid
+   └─ automations/ list, rule editor
+supabase/migrations/0001_init.sql
+supabase/functions/device-api/index.ts
+firmware/JBardsIoT/  (Arduino library)</pre>
+      <h2 class="t">Bundle (production)</h2>
+      <p class="muted text-sm">Initial ≈ 140 kB transferred (incl. supabase-js); each feature route 2–7 kB gzip.</p>
+    </div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>18</span></div>
+</section>
+
+<!-- ============ 17 CHECKLIST ============ -->
+<section class="sheet">
+  <div class="sec">17 · Quality</div>
+  <h1 class="t">Accessibility, security &amp; quality</h1>
+  <div class="cols c2">
+    <div class="card">
+      <h3>Accessibility (WCAG 2.2 AA)</h3>
+      <ul class="tight muted text-sm check mt-2">
+        <li>All text tokens ≥ 4.5:1; large display ≥ 3:1 (measured).</li>
+        <li>Visible 2 px focus ring on every interactive element.</li>
+        <li>Switch → role=switch, segmented → radiogroup, gauge → meter, terminal → log.</li>
+        <li>Dashboard editing fully keyboard-operable (arrows / Shift / Delete).</li>
+        <li>Command palette is an ARIA combobox with active-descendant.</li>
+        <li>Toast region aria-live=polite; modals aria-modal + Esc to close.</li>
+        <li>prefers-reduced-motion honoured globally.</li>
+        <li>Status never by colour alone: pills carry text (“online”).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Security</h3>
+      <ul class="tight muted text-sm check mt-2">
+        <li>RLS on every table; ownership enforced in SQL, not the UI.</li>
+        <li>Device tokens: 128-bit random, masked in UI, one-click rotation.</li>
+        <li>Anon key is public by design; privileged functions have EXECUTE revoked.</li>
+        <li>Input bounds: pin 0–255, value ≤ 1024 chars, names ≤ 80.</li>
+        <li>Map iframe URL built only from numeric coordinates before sanitizer bypass.</li>
+        <li>Edge Function deployed --no-verify-jwt and authenticates by token.</li>
+        <li>Recommended: CA pinning on devices, API gateway rate limiting.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Reliability</h3>
+      <ul class="tight muted text-sm check mt-2">
+        <li>Idempotent device sync (upsert, skip unchanged values).</li>
+        <li>Offline detection + events; offline banner on the dashboard.</li>
+        <li>Optimistic UI with rollback toast on failure.</li>
+        <li>Unsaved-changes guard and undo in the builder.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Verified in this build</h3>
+      <ul class="tight muted text-sm check mt-2">
+        <li>Strict production build: 0 errors, 0 warnings.</li>
+        <li>Demo flows: sign-in, live widgets, switch → simulated physics, terminal round-trip, drag/resize + save, rule builder, provisioning, theme toggle, mobile layout.</li>
+        <li>Supabase path: schema and adapter written; needs a live project to test.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>19</span></div>
+</section>
+
+<!-- ============ 18 ROADMAP ============ -->
+<section class="sheet">
+  <div class="sec">18 · Next</div>
+  <h1 class="t">Roadmap</h1>
+  <div class="cols c3">
+    <div class="card hud"><div class="eyebrow">Now · v1.0</div><ul class="tight muted text-sm mt-2"><li>Templates, devices, 12 widgets</li><li>Drag-and-drop builder</li><li>Server-side rules, schedules, webhooks</li><li>ESP32/ESP8266 SDK, GET API</li><li>Dark/light, mobile, Ctrl K</li></ul></div>
+    <div class="card hud"><div class="eyebrow">Next · v1.1</div><ul class="tight muted text-sm mt-2"><li>Organisations, roles, device sharing</li><li>OTA firmware updates (Storage + signed URLs)</li><li>Mobile app (Capacitor) with push notifications</li><li>Bulk actions by tag</li><li>Per-device dashboard overrides</li></ul></div>
+    <div class="card hud"><div class="eyebrow">Later · v2</div><ul class="tight muted text-sm mt-2"><li>MQTT bridge for sub-second control</li><li>Anomaly detection on telemetry</li><li>Natural-language rule authoring</li><li>LoRaWAN network server integration</li><li>Public status pages</li></ul></div>
+  </div>
+  <div class="card mt-6" style="text-align:center;padding:14mm">
+    <img src="../jbards-iot/public/logo.svg" width="54" height="54" alt="">
+    <h2 style="font:600 20pt var(--font-display);margin:4mm 0 2mm">JBards <span class="gradient-text">IoT</span></h2>
+    <p class="muted">Build, connect and control anything.</p>
+  </div>
+  <div class="folio"><span>JBards IoT · Design spec</span><span>20</span></div>
+</section>
+
+</body>
+</html>

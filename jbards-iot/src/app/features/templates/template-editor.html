@@ -1,0 +1,177 @@
+@if (draft(); as t) {
+  <div class="page">
+    <a routerLink="/templates" class="back text-sm"><jb-icon name="arrowLeft" [size]="14" /> Projects</a>
+    <div class="page-header">
+      <div class="row" style="gap:var(--sp-4)">
+        <span class="hero-ico" [style.--c]="t.color"><jb-icon [name]="t.icon" [size]="26" /></span>
+        <div>
+          <div class="eyebrow">Project · {{ deviceCount() }} device{{ deviceCount() === 1 ? '' : 's' }}</div>
+          <h1>{{ t.name }}</h1>
+        </div>
+      </div>
+      <div class="row">
+        @if (dirty()) { <span class="badge warning"><i class="dot"></i>Unsaved changes</span>
+          <button class="btn ghost" (click)="discard()">Discard</button> }
+        <button class="btn ghost icon" (click)="undo()" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><jb-icon name="refresh" /></button>
+        <button class="btn primary" (click)="save()" [disabled]="!dirty() || saving()"><jb-icon name="check" /> {{ saving() ? 'Saving…' : 'Save' }} <kbd>Ctrl S</kbd></button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" [class.active]="tab() === 'dashboard'" (click)="tab.set('dashboard')">Web dashboard</button>
+      <button class="tab" role="tab" [class.active]="tab() === 'datastreams'" (click)="tab.set('datastreams')">Datastreams <span class="faint">{{ t.datastreams.length }}</span></button>
+      <button class="tab" role="tab" [class.active]="tab() === 'connect'" (click)="tab.set('connect')"><jb-icon name="key" [size]="14" /> Connect hardware</button>
+      <button class="tab" role="tab" [class.active]="tab() === 'info'" (click)="tab.set('info')">Info</button>
+    </div>
+
+    @switch (tab()) {
+      @case ('dashboard') {
+        <div class="builder">
+          <aside class="card palette" aria-label="Widget palette">
+            <div class="eyebrow mb-4">Widget box</div>
+            @for (c of catalog; track c.type) {
+              <button class="pal" (click)="addWidget(c.type)" [title]="c.desc">
+                <span class="pi"><jb-icon [name]="c.icon" [size]="16" /></span>
+                <span><strong>{{ c.label }}</strong><small>{{ c.w }}×{{ c.h }}</small></span>
+                <jb-icon name="plus" [size]="14" class="add" />
+              </button>
+            }
+          </aside>
+
+          <section class="canvas" aria-label="Dashboard canvas">
+            <jb-dashboard-grid [template]="t" [editable]="true" [selectedId]="selectedId()"
+              (widgetsChange)="setWidgets($event)" (selected)="selectedId.set($event)" (remove)="removeWidget($event)" />
+          </section>
+
+          <aside class="card inspector" aria-label="Widget settings">
+            @if (selected(); as w) {
+              <div class="row mb-4"><span class="eyebrow">{{ selectedSpec()?.label }}</span><span class="spacer"></span>
+                <button class="btn ghost sm icon" (click)="selectedId.set(null)" aria-label="Close inspector"><jb-icon name="x" [size]="14" /></button></div>
+              <div class="stack">
+                <div class="field"><label for="wt">Title</label>
+                  <input id="wt" class="input" [value]="w.title" (change)="updateWidget({ title: $any($event.target).value })" /></div>
+
+                @if (w.type === 'chart') {
+                  <div class="field"><span class="label">Series</span>
+                    @for (d of t.datastreams; track d.pin) {
+                      @if (d.dataType === 'int' || d.dataType === 'double' || d.dataType === 'bool') {
+                        <label class="check"><input type="checkbox" [checked]="w.pins?.includes(d.pin)" (change)="toggleChartPin(d.pin, $any($event.target).checked)" />
+                          <i [style.background]="d.color || '#22d3ee'"></i> V{{ d.pin }} · {{ d.name }}</label>
+                      }
+                    }
+                  </div>
+                } @else {
+                  <div class="field"><label for="wp">Datastream</label>
+                    <select id="wp" class="input" [value]="w.pin ?? ''" (change)="updateWidget({ pin: num($any($event.target).value) })">
+                      <option value="">— none —</option>
+                      @for (d of t.datastreams; track d.pin) { <option [value]="d.pin" [selected]="d.pin === w.pin">V{{ d.pin }} · {{ d.name }} ({{ d.dataType }})</option> }
+                    </select>
+                    @if (!t.datastreams.length) { <span class="hint">Create a datastream first.</span> }
+                  </div>
+                }
+
+                @if (w.type === 'gauge') {
+                  <div class="grid grid-2">
+                    <div class="field"><label for="ww">Warn at</label><input id="ww" class="input mono" type="number" [value]="w.options?.['warn'] ?? ''" (change)="setOption('warn', num($any($event.target).value))" /></div>
+                    <div class="field"><label for="wc">Critical at</label><input id="wc" class="input mono" type="number" [value]="w.options?.['crit'] ?? ''" (change)="setOption('crit', num($any($event.target).value))" /></div>
+                  </div>
+                }
+                @if (w.type === 'switch') {
+                  <div class="grid grid-2">
+                    <div class="field"><label for="on">On label</label><input id="on" class="input" [value]="w.options?.['onLabel'] ?? 'ON'" (change)="setOption('onLabel', $any($event.target).value)" /></div>
+                    <div class="field"><label for="off">Off label</label><input id="off" class="input" [value]="w.options?.['offLabel'] ?? 'OFF'" (change)="setOption('offLabel', $any($event.target).value)" /></div>
+                  </div>
+                }
+                @if (w.type === 'segmented') {
+                  <div class="field"><label for="sl">Segments</label>
+                    <input id="sl" class="input" [value]="$any(w.options?.['labels'])?.join(', ') ?? ''" placeholder="Off, Eco, Turbo"
+                           (change)="setLabels($any($event.target).value)" />
+                    <span class="hint">Segment i writes value i.</span></div>
+                }
+
+                <div class="grid grid-2">
+                  <div class="field"><label for="gw">Width</label><input id="gw" class="input mono" type="number" min="1" max="12" [value]="w.w" (change)="updateWidget({ w: +$any($event.target).value })" /></div>
+                  <div class="field"><label for="gh">Height</label><input id="gh" class="input mono" type="number" min="1" max="10" [value]="w.h" (change)="updateWidget({ h: +$any($event.target).value })" /></div>
+                </div>
+                <button class="btn danger block" (click)="removeWidget(w.id)"><jb-icon name="trash" /> Remove widget</button>
+              </div>
+            } @else {
+              <div class="empty" style="padding:var(--sp-8) var(--sp-2)">
+                <jb-icon name="sliders" [size]="28" />
+                <h3>No widget selected</h3>
+                <p class="text-sm">Click a widget to configure it. Drag to move, use the corner to resize.</p>
+                <p class="text-xs faint">Keyboard: focus a widget, arrows move, Shift+arrows resize, Delete removes.</p>
+              </div>
+            }
+          </aside>
+        </div>
+      }
+
+      @case ('datastreams') {
+        <div class="card">
+          <div class="card-title"><div><h3>Virtual pins</h3><p class="text-sm muted">Datastreams are the channels between device and app (V0–V255).</p></div>
+            <button class="btn primary sm" (click)="addDatastream()"><jb-icon name="plus" [size]="14" /> Add datastream</button></div>
+          <div class="table-wrap">
+            <table class="table ds">
+              <thead><tr><th>Pin</th><th>Name</th><th>Type</th><th>Min</th><th>Max</th><th>Unit</th><th>Dec.</th><th>Color</th><th>App can write</th><th></th></tr></thead>
+              <tbody>
+                @for (d of t.datastreams; track $index; let i = $index) {
+                  <tr>
+                    <td><div class="pinin"><span>V</span><input class="input mono" type="number" min="0" max="255" [value]="d.pin" [class.bad]="pinTaken(i, d.pin)"
+                      (change)="updateDs(i, { pin: +$any($event.target).value })" aria-label="Pin" /></div></td>
+                    <td><input class="input" [value]="d.name" (change)="updateDs(i, { name: $any($event.target).value })" aria-label="Name" /></td>
+                    <td><select class="input" (change)="updateDs(i, { dataType: $any($event.target).value })" aria-label="Type">
+                      @for (dt of dataTypes; track dt) { <option [value]="dt" [selected]="dt === d.dataType">{{ dt }}</option> }</select></td>
+                    <td><input class="input mono" type="number" [value]="d.min ?? ''" (change)="updateDs(i, { min: num($any($event.target).value) })" aria-label="Min" /></td>
+                    <td><input class="input mono" type="number" [value]="d.max ?? ''" (change)="updateDs(i, { max: num($any($event.target).value) })" aria-label="Max" /></td>
+                    <td><input class="input" [value]="d.unit ?? ''" (change)="updateDs(i, { unit: $any($event.target).value })" aria-label="Unit" style="width:80px" /></td>
+                    <td><input class="input mono" type="number" min="0" max="6" [value]="d.decimals ?? ''" (change)="updateDs(i, { decimals: num($any($event.target).value) })" aria-label="Decimals" style="width:64px" /></td>
+                    <td><input type="color" class="swatch" [value]="d.color || '#22d3ee'" (change)="updateDs(i, { color: $any($event.target).value })" aria-label="Color" /></td>
+                    <td><button class="switch" role="switch" [attr.aria-checked]="!!d.writable" (click)="updateDs(i, { writable: !d.writable })" aria-label="Writable"></button></td>
+                    <td><button class="btn ghost sm icon" (click)="removeDs(i)" aria-label="Delete datastream"><jb-icon name="trash" [size]="14" /></button></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="10"><div class="empty"><jb-icon name="database" [size]="32" /><h3>No datastreams</h3><button class="btn primary" (click)="addDatastream()">Add the first one</button></div></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      @case ('connect') {
+        @if (source(); as s) { <jb-connect-panel [template]="s" /> }
+      }
+      @case ('info') {
+        <div class="grid grid-2">
+          <div class="card stack">
+            <h3>Product</h3>
+            <div class="field"><label for="tn">Name</label><input id="tn" class="input" [value]="t.name" (change)="updateInfo({ name: $any($event.target).value })" /></div>
+            <div class="field"><label for="td">Description</label><textarea id="td" class="input" [value]="t.description ?? ''" (change)="updateInfo({ description: $any($event.target).value })"></textarea></div>
+            <div class="grid grid-2">
+              <div class="field"><label for="hw">Hardware</label><select id="hw" class="input" (change)="updateInfo({ hardware: $any($event.target).value })">
+                @for (h of hardware; track h) { <option [selected]="h === t.hardware">{{ h }}</option> }</select></div>
+              <div class="field"><label for="cn">Connection</label><select id="cn" class="input" (change)="updateInfo({ connection: $any($event.target).value })">
+                @for (c of ['WiFi', 'Ethernet', 'Cellular', 'LoRaWAN']; track c) { <option [selected]="c === t.connection">{{ c }}</option> }</select></div>
+            </div>
+          </div>
+          <div class="card stack">
+            <h3>Appearance</h3>
+            <div class="field"><span class="label">Icon</span>
+              <div class="picker">@for (i of icons; track i) {
+                <button [class.on]="t.icon === i" (click)="updateInfo({ icon: i })" [attr.aria-label]="i" [style.--c]="t.color"><jb-icon [name]="i" /></button> }</div></div>
+            <div class="field"><span class="label">Accent colour</span>
+              <div class="picker">@for (c of colors; track c) {
+                <button class="dotc" [class.on]="t.color === c" [style.background]="c" (click)="updateInfo({ color: c })" [attr.aria-label]="c"></button> }</div></div>
+            <div class="danger-row">
+              <div><strong>Delete project</strong><p class="text-sm muted">Only possible when no device uses it.</p></div>
+              <button class="btn danger" (click)="remove()" [disabled]="deviceCount() > 0"><jb-icon name="trash" /> Delete</button>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  </div>
+} @else {
+  <div class="page"><div class="card empty"><jb-icon name="layers" [size]="36" /><h3>Project not found</h3><a class="btn" routerLink="/templates">Back</a></div></div>
+}

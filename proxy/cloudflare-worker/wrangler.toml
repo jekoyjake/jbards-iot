@@ -1,0 +1,18 @@
+# JBards IoT API proxy — deploy with:  npx wrangler deploy
+name = "jbards-iot-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# The domain's DNS must be on Cloudflare, and the iot record must be proxied (orange cloud).
+# The whole address: /api/* goes to Supabase, everything else to the Firebase app.
+routes = [
+  { pattern = "iot.jbards-it.xyz/*", zone_name = "jbards-it.xyz" }
+]
+
+[vars]
+PATH_PREFIX = "/api"
+APP_ORIGIN = "https://jbards-iot.web.app"
+
+# Secrets (not stored in this file):
+#   npx wrangler secret put SUPABASE_URL     → https://<ref>.supabase.co
+#   npx wrangler secret put SUPABASE_KEY     → sb_publishable_...
