@@ -62,7 +62,11 @@ export default {
 
     if (res.status === 101) return res;   // WebSocket upgrade (Realtime) passes straight through
 
-    const out = new Response(res.body, res);   // mutable copy of the response
+    // Database answers are small JSON: send them whole, with a Content-Length, instead of
+    // streamed in chunks. Boards' HTTP clients (ESP32/ESP8266 HTTPClient) read the raw stream
+    // and can't parse chunked bodies.
+    const body = path.startsWith('/rest/v1/') ? await res.arrayBuffer() : res.body;
+    const out = new Response(body, res);   // mutable copy of the response
     hideUpstream(out.headers);
 
     // Keep redirects (auth email links, OAuth) on your domain.

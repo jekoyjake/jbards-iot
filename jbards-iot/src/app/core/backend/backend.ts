@@ -89,5 +89,5 @@ export const platformConfigured = !!(SUPABASE_DEFAULTS.url && SUPABASE_DEFAULTS.
 
 /** The server boards talk to (used by the MicroPython / HTTP examples). */
 export function activeServer(): SupabaseSettings {
-  return readSupabaseSettings() ?? (platformConfigured ? SUPABASE_DEFAULTS : { url: 'https://YOUR-SERVER/api', anonKey: '' });
+  return readSupabaseSettings() ?? (platformConfigured ? SUPABASE_DEFAULTS : { url: 'https://YOUR-PROJECT.supabase.co', anonKey: '' });
 }

@@ -1,8 +1,7 @@
 import { Template } from '../../core/models';
-import { PROXY_KEY } from '../../core/config';
 
-/** No key header when the server (proxy) adds the key itself. */
-const keyless = (key: string) => !key || key === PROXY_KEY;
+/** No key header when no key is set. */
+const keyless = (key: string) => !key;
 
 /**
  * Code generators for "Connect hardware".

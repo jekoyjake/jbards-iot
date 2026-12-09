@@ -12,14 +12,16 @@ const toTemplate = (r: Row): Template => ({
   connection: r['connection'], icon: r['icon'], color: r['color'],
   datastreams: r['datastreams'] ?? [], widgets: r['widgets'] ?? [],
   appId: r['app_id'] ?? '', appKey: r['app_key'] ?? '', createdAt: r['created_at'],
+  ...(r['io_config'] !== undefined ? { io: r['io_config'] ?? {} } : {}),
 });
 const fromTemplate = (t: Template): Row => ({
   id: t.id, name: t.name, description: t.description, hardware: t.hardware, connection: t.connection,
   icon: t.icon, color: t.color, datastreams: t.datastreams, widgets: t.widgets, updated_at: new Date().toISOString(),
+  ...(t.io !== undefined ? { io_config: t.io } : {}),   // only once the database has the column
 });
 const toDevice = (r: Row): Device => ({
   id: r['id'], templateId: r['template_id'], name: r['name'], authToken: r['auth_token'], hardwareId: r['hardware_id'] ?? null, status: r['status'],
-  lastSeenAt: r['last_seen_at'], firmwareVersion: r['firmware_version'], ip: r['ip'],
+  lastSeenAt: r['last_seen_at'], firmwareVersion: r['firmware_version'], chip: r['chip'] ?? null, ip: r['ip'],
   lat: r['lat'], lng: r['lng'], tags: r['tags'] ?? [], createdAt: r['created_at'],
 });
 const toEvent = (r: Row): DeviceEvent => ({

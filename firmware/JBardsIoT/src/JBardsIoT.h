@@ -129,6 +129,10 @@ class JBardsIoT {
   void onDisconnect(std::function<void()> cb) { _onDisconnect = cb; }
   /** Called with the hotspot name when the setup page opens (e.g. show it on a display). */
   void onSetupMode(std::function<void(const char* apName)> cb) { _onSetup = cb; }
+  /** Advanced: add fields to the meta object sent with every sync. */
+  void onSyncRequest(std::function<void(JsonObject meta)> cb) { _onSyncReq = cb; }
+  /** Advanced: read the whole sync reply (called before the pin handlers). */
+  void onSyncReply(std::function<void(JsonObjectConst reply)> cb) { _onSyncReply = cb; }
 
   /* ---------- setup portal options (call before begin) ---------- */
   /** Hold this button for 5 s to erase WiFi + keys and reopen the setup page (default: BOOT button, GPIO 0). -1 = off. */
@@ -200,6 +204,8 @@ class JBardsIoT {
   JBHandler _handlers[JB_MAX_PINS];
 
   std::function<void()> _onConnect, _onDisconnect;
+  std::function<void(JsonObject)> _onSyncReq;
+  std::function<void(JsonObjectConst)> _onSyncReply;
   std::function<void(const char*)> _onSetup;
   JBState _state = JBState::Idle;
   uint32_t _syncInterval = JB_SYNC_INTERVAL_MS;

@@ -39,10 +39,10 @@ import { Icon } from '../../shared/icon';
         <form class="card hud stack" (ngSubmit)="connect()">
           <div class="card-title"><h3><jb-icon name="database" [size]="16" /> Backend</h3>
             <span class="badge" [class.success]="store.mode === 'supabase'" [class.info]="store.mode === 'demo'">{{ store.mode === 'demo' ? 'Demo mode' : 'Connected' }}</span></div>
-          <p class="text-sm muted">Point JBards IoT at your JBards IoT API server.</p>
-          <div class="field"><label for="u">Server URL</label><input id="u" class="input mono" name="url" [(ngModel)]="url" placeholder="https://iot.example.com/api" /></div>
-          <div class="field"><label for="k">Public key</label><input id="k" class="input mono" name="key" [(ngModel)]="key" placeholder="proxy" />
-            <span class="hint">Use "proxy" when your server adds the key itself.</span></div>
+          <p class="text-sm muted">Point JBards IoT at your Supabase project.</p>
+          <div class="field"><label for="u">Server URL</label><input id="u" class="input mono" name="url" [(ngModel)]="url" placeholder="https://YOUR-PROJECT.supabase.co" /></div>
+          <div class="field"><label for="k">Public key</label><input id="k" class="input mono" name="key" [(ngModel)]="key" placeholder="sb_publishable_..." />
+            <span class="hint">Supabase → Project Settings → API Keys → publishable key.</span></div>
           @if (testResult(); as r) { <div class="test" [class.ok]="r.ok"><jb-icon [name]="r.ok ? 'check' : 'alert'" [size]="16" /> {{ r.msg }}</div> }
           <div class="row wrap">
             <button type="button" class="btn" (click)="test()" [disabled]="!url || !key || testing()">{{ testing() ? 'Testing…' : 'Test connection' }}</button>

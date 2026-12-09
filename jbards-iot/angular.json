@@ -2,7 +2,8 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    "analytics": "70796716-8504-44d0-a82f-3c7ba2d07bd2"
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -49,8 +50,14 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/esp-web-tools/dist/web",
+                "output": "esp-web-tools"
               }
             ],
+            "allowedCommonJsDependencies": ["qrcode"],
             "styles": [
               "src/styles.scss"
             ]

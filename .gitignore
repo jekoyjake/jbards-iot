@@ -22,3 +22,7 @@ desktop.ini
 
 # Firebase deploy cache
 .firebase/
+
+# Universal firmware compile output (the published parts live in jbards-iot/public/firmware)
+firmware/universal/build/
+firmware/**/build/

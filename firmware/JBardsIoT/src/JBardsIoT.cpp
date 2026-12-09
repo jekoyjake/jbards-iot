@@ -146,6 +146,10 @@ bool JBardsIoT::sync() {
   meta["fw"] = _fw;
   meta["ip"] = WiFi.localIP().toString();
   meta["rssi"] = WiFi.RSSI();
+#if defined(ESP32)
+  meta["chip"] = ESP.getChipModel();
+#endif
+  if (_onSyncReq) _onSyncReq(meta);
 
   String body;
   serializeJson(req, body);
@@ -172,6 +176,7 @@ bool JBardsIoT::sync() {
   _backoff = 0;
   _since = res["server_time"].as<String>();
   setState(JBState::Online);
+  if (_onSyncReply) _onSyncReply(res.as<JsonObjectConst>());
 
   for (JsonPair kv : res["pins"].as<JsonObject>()) {
     const char* key = kv.key().c_str();
@@ -242,7 +247,7 @@ int JBardsIoT::post(const char* fn, const String& body, JsonDocument& res) {
   http.setTimeout(8000);
   http.begin(client, _url + "/rest/v1/rpc/" + fn);
   http.addHeader("Content-Type", "application/json");
-  if (_key.length()) {   // empty key = proxy mode: your proxy adds the key
+  if (_key.length()) {
     http.addHeader("apikey", _key);
     if (!_key.startsWith("sb_")) http.addHeader("Authorization", "Bearer " + _key);   // legacy JWT anon keys
   }
@@ -254,8 +259,10 @@ int JBardsIoT::post(const char* fn, const String& body, JsonDocument& res) {
     http.end();
     return code;
   }
-  DeserializationError err = deserializeJson(res, http.getStream());
+  // getString() decodes chunked replies; getStream() would hand the chunk sizes to the JSON parser.
+  String reply = http.getString();
   http.end();
+  DeserializationError err = deserializeJson(res, reply);
   if (err) { JB_LOG("%s: bad response (%s)", fn, err.c_str()); return -100; }
   return 200;
 }

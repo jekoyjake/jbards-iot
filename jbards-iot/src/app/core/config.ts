@@ -1,12 +1,11 @@
 /**
- * Build-time server connection.
- * url      the JBards IoT API (the Cloudflare Worker proxy in /proxy)
- * anonKey  placeholder only: the proxy adds the real key on the server side
+ * Build-time server connection: the Supabase project behind JBards IoT.
+ * url      the project URL
+ * anonKey  the publishable key. It is public by design: Row Level Security,
+ *          App Keys and board tokens protect the data.
  * Leave both empty to start in Demo mode.
  */
-export const PROXY_KEY = 'proxy';
-
 export const SUPABASE_DEFAULTS = {
-  url: 'https://iot.jbards-it.xyz/api',
-  anonKey: PROXY_KEY,
+  url: 'https://zugvkbauoxvyqzbecmlt.supabase.co',
+  anonKey: 'sb_publishable_D4sRyK7EwBfFhiV5xfsTaQ_YrRESLCH',
 };

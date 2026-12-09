@@ -46,7 +46,30 @@ export interface Template {
   appId: string;
   /** Secret project key; with the App ID a board registers itself on first boot. */
   appKey: string;
+  /** Pin setup for the JBards universal firmware (Hardware tab). Undefined until the server supports it. */
+  io?: IoConfig;
   createdAt: string;
+}
+
+/** What a GPIO does on a board running the JBards universal firmware. */
+export type IoMode = 'out' | 'in' | 'analog' | 'pwm' | 'servo' | 'dht11' | 'dht22' | 'ds18b20';
+
+export interface IoPin {
+  gpio: number;
+  mode: IoMode;
+  v: number;               // datastream (virtual pin)
+  v2?: number;             // second datastream (DHT humidity)
+  inv?: boolean;           // out: on = LOW · in: LOW reads as 1
+  pull?: 'up' | 'down' | '';
+  unit?: 'raw' | 'pct' | 'mv';
+  every?: number;          // sensors: seconds between readings
+  label?: string;
+}
+
+export interface IoConfig {
+  pins?: IoPin[];
+  led?: number;            // status LED GPIO
+  button?: number;         // setup (BOOT) button GPIO
 }
 
 export type DeviceStatus = 'online' | 'offline';
@@ -61,6 +84,8 @@ export interface Device {
   status: DeviceStatus;
   lastSeenAt?: string | null;
   firmwareVersion?: string | null;
+  /** ESP32 chip the board reported, e.g. "ESP32-C3". */
+  chip?: string | null;
   ip?: string | null;
   lat?: number | null;
   lng?: number | null;
@@ -124,7 +149,7 @@ export const WIDGET_CATALOG: { type: WidgetType; label: string; icon: string; w:
   { type: 'label', label: 'Label', icon: 'text', w: 3, h: 2, desc: 'Show string values from the device' },
 ];
 
-export const HARDWARE = ['ESP32', 'ESP32-S3', 'ESP8266', 'Raspberry Pi Pico W', 'Raspberry Pi', 'Arduino UNO R4 WiFi', 'STM32 + ESP-AT', 'Other'];
+export const HARDWARE = ['ESP32', 'ESP32-S2', 'ESP32-S3', 'ESP32-C3', 'ESP32-C5', 'ESP32-C6', 'ESP32-C61', 'ESP8266', 'Raspberry Pi Pico W', 'Raspberry Pi', 'Arduino UNO R4 WiFi', 'STM32 + ESP-AT', 'Other'];
 
 export function uid(prefix = ''): string {
   return prefix + crypto.randomUUID();

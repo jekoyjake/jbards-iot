@@ -49,6 +49,7 @@ input:focus{outline:2px solid var(--pri);border-color:transparent}
 .pri{width:100%;border:0;background:linear-gradient(90deg,#06b6d4,#8b5cf6);color:#fff;padding:14px;font-size:16px}
 .link{background:none;border:0;color:var(--pri);padding:0;font:inherit;font-size:13px;margin-top:10px}
 .hint{font-size:12px;color:var(--muted);margin-top:6px}
+.okh{color:var(--ok)}
 .msg{padding:12px;border-radius:10px;font-size:14px;margin-bottom:14px;background:#f8717118;color:var(--bad)}
 #wait{text-align:center;padding:30px 16px}#wait h3{margin:0 0 6px}
 .spin{width:46px;height:46px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--pri);margin:0 auto 16px;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
@@ -70,7 +71,8 @@ input:focus{outline:2px solid var(--pri);border-color:transparent}
  <div class="card" id="keys"><h2><i>2</i>Your project</h2>
   <label for="code">Setup code</label>
   <input id="code" name="code" placeholder="JB-XXXXXXXX:jbk_..." autocapitalize="none" autocomplete="off" spellcheck="false">
-  <div class="hint">In JBards IoT open <b>Projects &rarr; your project &rarr; Connect hardware</b> and tap <b>Copy setup code</b>.</div>
+  <div class="hint okh" id="qrok" hidden>&#10003; Filled in from the QR code</div>
+  <div class="hint">In JBards IoT open <b>Projects &rarr; your project &rarr; Connect hardware</b> and scan the QR code, or tap <b>Copy setup code</b>.</div>
   <button type="button" class="link" id="split">Enter App ID and App Key separately</button>
   <div id="sep" hidden><label for="appId">App ID</label><input id="appId" name="appId" placeholder="JB-XXXXXXXX" autocapitalize="characters" autocomplete="off">
   <label for="appKey">App Key</label><input id="appKey" name="appKey" placeholder="jbk_..." autocapitalize="none" autocomplete="off" spellcheck="false"></div>
@@ -97,6 +99,7 @@ $('rescan').onclick=scan;
 $('other').onclick=()=>{$('manual').hidden=false;pick='';$('ssid').value='';clear();$('ssid').focus()};
 $('eye').onclick=()=>{const p=$('pass'),t=p.type==='password';p.type=t?'text':'password';$('eye').textContent=t?'Hide':'Show'};
 $('split').onclick=()=>{$('sep').hidden=!$('sep').hidden};
+const qr=new URLSearchParams(location.search).get('code');if(qr){$('code').value=qr.trim();$('qrok').hidden=false}
 fetch('/info').then(r=>r.json()).then(i=>{$('ap').textContent=i.ap;
  if(i.keysInCode){$('keys').hidden=true;$('n3').textContent='2'}
  if(i.ssid){pick=i.ssid;$('ssid').value=i.ssid}if(i.appId)$('appId').value=i.appId;if(i.name)$('name').value=i.name}).finally(scan);
