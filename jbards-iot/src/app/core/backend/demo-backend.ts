@@ -247,7 +247,7 @@ export class DemoBackend implements IotBackend {
   /* ---------- plans & AI agent (demo: switch plans freely; no AI server) ---------- */
   async getPlan() { return this.delay(planInfo(this.db.plan ?? 'free')); }
   async setDemoPlan(plan: PlanName) { this.db.plan = plan; this.persist(); }
-  async agentChat(_req: AgentRequest): Promise<AgentReply> {
+  async agentChat(_req: AgentRequest, _onMessage?: unknown): Promise<AgentReply> {
     throw new Error('The AI agent runs on your real server (Supabase + your DeepSeek key). Demo mode has no server, so it can\'t chat here.');
   }
 

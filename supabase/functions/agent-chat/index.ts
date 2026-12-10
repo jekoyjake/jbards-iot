@@ -36,12 +36,32 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
 
-  const out = await chatTurn(admin, uid, body, {
+  const cfg = {
     key: env('DEEPSEEK_API_KEY'),
     model: env('DEEPSEEK_MODEL', 'deepseek-chat'),
     base: env('DEEPSEEK_BASE_URL', 'https://api.deepseek.com').replace(/\/$/, ''),
     price: { in: Number(env('DEEPSEEK_PRICE_IN', '0.30')), cached: Number(env('DEEPSEEK_PRICE_CACHED', '0.03')), out: Number(env('DEEPSEEK_PRICE_OUT', '1.20')) },
     fetch,
+  };
+  if (!body.stream) {
+    const out = await chatTurn(admin, uid, body, cfg);
+    return json(out.body, out.status);
+  }
+
+  // Live: one JSON line per event, so the app shows each step as it happens.
+  // The last line is { type: 'done', status, body } with the same body as the non-live answer.
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(ctrl) {
+      const send = (ev: unknown) => { try { ctrl.enqueue(enc.encode(JSON.stringify(ev) + '\n')); } catch { /* the app went away */ } };
+      try {
+        const out = await chatTurn(admin, uid, body, cfg, send);
+        send({ type: 'done', status: out.status, body: out.body });
+      } catch (e) {
+        send({ type: 'done', status: 500, body: { error: (e as Error).message } });
+      }
+      ctrl.close();
+    },
   });
-  return json(out.body, out.status);
+  return new Response(stream, { headers: { ...cors, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' } });
 });

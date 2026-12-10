@@ -2,7 +2,7 @@ import { InjectionToken } from '@angular/core';
 import { SUPABASE_DEFAULTS } from '../config';
 import { PlanInfo, PlanName } from '../plans';
 import {
-  AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
+  AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
 } from '../models';
 
 /** Realtime change pushed from the backend to the store. */
@@ -66,7 +66,8 @@ export interface IotBackend {
   getPlan(): Promise<PlanInfo>;
   /** Demo mode only: try the app as Free or Pro. */
   setDemoPlan?(plan: PlanName): Promise<void>;
-  agentChat(req: AgentRequest): Promise<AgentReply>;
+  /** One AI chat turn. `onMessage` gets each new message as soon as the server has it (live steps). */
+  agentChat(req: AgentRequest, onMessage?: (m: AgentMessage) => void): Promise<AgentReply>;
 }
 
 export const IOT_BACKEND = new InjectionToken<IotBackend>('IOT_BACKEND');

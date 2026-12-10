@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import {
-  AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
+  AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
 } from '../models';
 import { IotBackend, LiveChange, SupabaseSettings } from './backend';
 import { PLAN_LIMITS, PlanInfo, planInfo } from '../plans';
@@ -61,7 +61,7 @@ export class SupabaseBackend implements IotBackend {
   readonly mode = 'supabase' as const;
   private readonly sb: SupabaseClient;
 
-  constructor(settings: SupabaseSettings) {
+  constructor(private readonly settings: SupabaseSettings) {
     this.sb = createClient(settings.url, settings.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true },
       realtime: { params: { eventsPerSecond: 20 } },
@@ -218,18 +218,48 @@ export class SupabaseBackend implements IotBackend {
       aiTokens: Number(r['limits']?.['ai_tokens'] ?? PLAN_LIMITS[plan].aiTokens),
     } };
   }
-  async agentChat(req: AgentRequest): Promise<AgentReply> {
-    const { data, error } = await this.sb.functions.invoke('agent-chat', { body: req });
-    if (error) {
-      let msg = error.message;
-      const res = (error as { context?: Response }).context;
-      if (res && typeof res.json === 'function') {
-        const b = await res.json().catch(() => null);
-        if (b?.error) msg = b.error;
-        else if (res.status === 404) msg = 'The AI agent is not installed on the server yet. The owner must run: supabase functions deploy agent-chat';
-      }
-      throw new Error(msg);
+  async agentChat(req: AgentRequest, onMessage?: (m: AgentMessage) => void): Promise<AgentReply> {
+    const { data: s } = await this.sb.auth.getSession();
+    if (!s.session) throw new Error('Please sign in again.');
+    const res = await fetch(`${this.settings.url.replace(/\/$/, '')}/functions/v1/agent-chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session.access_token}`, apikey: this.settings.anonKey },
+      body: JSON.stringify({ ...req, stream: true }),
+    }).catch(() => { throw new Error('Could not reach the server. Check your internet connection.'); });
+    if (res.status === 404) throw new Error('The AI agent is not installed on the server yet. The owner must run: supabase functions deploy agent-chat');
+
+    // An older server answers with one JSON object instead of a live stream.
+    if (!(res.headers.get('content-type') ?? '').includes('ndjson') || !res.body) {
+      const b = await res.json().catch(() => null);
+      if (!res.ok || !b || b.error) throw new Error(b?.error ?? `Server error (HTTP ${res.status})`);
+      return b as AgentReply;
     }
-    return data as AgentReply;
+
+    // Live: one JSON line per event; the last one is { type: 'done', status, body }.
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let done: { status: number; body: AgentReply & { error?: string } } | null = null;
+    const line = (l: string) => {
+      if (!l.trim()) return;
+      let ev: { type?: string; message?: AgentMessage; status?: number; body?: AgentReply & { error?: string } };
+      try { ev = JSON.parse(l); } catch { return; }
+      if (ev.type === 'message' && ev.message) onMessage?.(ev.message);
+      if (ev.type === 'done') done = { status: ev.status ?? 500, body: ev.body as AgentReply & { error?: string } };
+    };
+    for (;;) {
+      const { value, done: end } = await reader.read();
+      if (value) {
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split('\n'); buf = parts.pop() ?? '';
+        parts.forEach(line);
+      }
+      if (end) break;
+    }
+    line(buf);
+    const fin = done as { status: number; body: AgentReply & { error?: string } } | null;
+    if (!fin) throw new Error('The connection to the AI agent was cut. Check the chat, then try again.');
+    if (fin.status !== 200 || fin.body?.error) throw new Error(fin.body?.error ?? `Server error (HTTP ${fin.status})`);
+    return fin.body;
   }
 }

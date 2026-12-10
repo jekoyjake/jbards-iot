@@ -11,7 +11,7 @@ import { UsageBar } from '../../shared/usage-bar';
 type Item =
   | { kind: 'user'; text: string }
   | { kind: 'ai'; html: string; error: boolean; usage?: { tokens: number; cost: number } }
-  | { kind: 'steps'; steps: { label: string; state: 'ok' | 'fail' | 'wait' }[] };
+  | { kind: 'steps'; steps: { label: string; state: 'ok' | 'fail' | 'wait' | 'run' }[] };
 
 const EXAMPLES = [
   'What projects and devices do I have?',
@@ -36,6 +36,7 @@ const PRESENT: Record<string, string> = {
   Looked: 'look', Read: 'read', Listed: 'list', Created: 'create', Changed: 'change', Deleted: 'delete', Set: 'set', Removed: 'remove',
   Sent: 'send', Added: 'add', Marked: 'mark', Saved: 'save',
 };
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** "Deleted the device" → "delete the device" */
 const presentLabel = (name: string) => { const [w, ...rest] = stepLabel(name).split(' '); return [PRESENT[w] ?? w.toLowerCase(), ...rest].join(' '); };
 
@@ -95,7 +96,7 @@ function format(text: string): string {
               @case ('steps') {
                 <div class="steps">
                   @for (s of it.steps; track $index) {
-                    <span class="step" [class]="s.state"><jb-icon [name]="s.state === 'ok' ? 'check' : s.state === 'fail' ? 'x' : 'clock'" [size]="12" /> {{ s.label }}</span>
+                    <span class="step" [class]="s.state">@if (s.state === 'run') { <span class="spin"></span> } @else { <jb-icon [name]="s.state === 'ok' ? 'check' : s.state === 'fail' ? 'x' : 'clock'" [size]="12" /> } {{ s.label }}</span>
                   }
                 </div>
               }
@@ -120,7 +121,7 @@ function format(text: string): string {
               </div>
             </div>
           }
-          @if (busy()) { <div class="msg ai thinking"><span class="who"><jb-icon name="sparkles" [size]="14" /></span><span class="dots"><i></i><i></i><i></i></span> Working on it…</div> }
+          @if (busy()) { <div class="msg ai thinking"><span class="who"><jb-icon name="sparkles" [size]="14" /></span><span class="dots"><i></i><i></i><i></i></span> {{ running() ? 'Working…' : 'Thinking…' }}</div> }
         </div>
 
         <form class="ask" (submit)="$event.preventDefault(); send(draft())">
@@ -153,6 +154,9 @@ function format(text: string): string {
     .step { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
     .step.ok { color: var(--c-success); border-color: color-mix(in srgb, var(--c-success) 40%, var(--border)); }
     .step.fail { color: var(--c-danger); border-color: color-mix(in srgb, var(--c-danger) 40%, var(--border)); }
+    .step.run { color: var(--c-primary); border-color: color-mix(in srgb, var(--c-primary) 40%, var(--border)); }
+    .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .step.wait { color: var(--c-warning); border-color: color-mix(in srgb, var(--c-warning) 40%, var(--border)); }
     .empty { margin: auto; text-align: center; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .empty p { margin: 0; font-size: 16px; color: var(--text); }
@@ -181,6 +185,8 @@ export class AgentChat {
   protected readonly log = signal<AgentMessage[]>([]);
   protected readonly pending = signal<AgentPending | null>(null);
   protected readonly busy = signal(false);
+  /** A tool is running right now (shown as a spinning step). */
+  protected readonly running = computed(() => this.items().some((it) => it.kind === 'steps' && it.steps.some((s) => s.state === 'run')));
   protected readonly draft = signal('');
   protected readonly readOnly = signal(false);
   /** Pro, or a server without the plans update (then nothing is limited). */
@@ -192,6 +198,8 @@ export class AgentChat {
     const out: Item[] = [];
     const results = new Map(this.log().filter((m) => m.role === 'tool').map((m) => [m.tool_call_id, m]));
     const waiting = this.pending()?.id;
+    const busy = this.busy();
+    const lastAsk = [...this.log()].reverse().find((m) => m.role === 'assistant' && m.tool_calls?.length);
     for (const m of this.log()) {
       if (m.role === 'user') out.push({ kind: 'user', text: m.content ?? '' });
       if (m.role !== 'assistant') continue;
@@ -199,13 +207,14 @@ export class AgentChat {
       if (m.tool_calls?.length) {
         out.push({ kind: 'steps', steps: m.tool_calls.map((c) => {
           const r = results.get(c.id);
-          const state = r ? (r.isError ? 'fail' : 'ok') : c.id === waiting ? 'wait' : 'fail';
+          const state = r ? (r.isError ? 'fail' : 'ok') : c.id === waiting ? 'wait' : busy && m === lastAsk ? 'run' : 'fail';
           const name = c.function.name;
-          const label = state === 'wait' ? 'Waiting for your OK: ' + presentLabel(name)
+          const label = state === 'run' ? cap(presentLabel(name)) + '…'
+            : state === 'wait' ? 'Waiting for your OK: ' + presentLabel(name)
             : state === 'ok' ? stepLabel(name)
             : /said no|did not confirm|Not run/.test(r?.content ?? 'Not run') ? 'Not done: ' + presentLabel(name)
             : "Couldn't " + presentLabel(name);
-          return { label, state };
+          return { label, state: state as 'ok' | 'fail' | 'wait' | 'run' };
         }) });
       }
     }
@@ -263,11 +272,19 @@ export class AgentChat {
     this.busy.set(true);
     this.save();
     try {
-      const reply = await this.store.agentChat({ messages: this.log(), readOnly: this.readOnly(), ...extra });
-      const msgs = [...reply.messages];
-      const last = [...msgs].reverse().find((m) => m.role === 'assistant');
-      if (last) last.usage = { tokens: reply.usage.tokens, cost: reply.usage.cost };
-      this.log.update((l) => [...l, ...msgs]);
+      const before = this.log().length;
+      let live = 0;   // messages already shown while the agent worked
+      const reply = await this.store.agentChat({ messages: this.log(), readOnly: this.readOnly(), ...extra }, (m) => {
+        live++;
+        this.log.update((l) => [...l, m]);
+      });
+      // An older server sends everything at the end instead.
+      if (!live) this.log.update((l) => [...l, ...reply.messages]);
+      const log = [...this.log()];
+      for (let i = log.length - 1; i >= before; i--) {
+        if (log[i].role === 'assistant') { log[i] = { ...log[i], usage: { tokens: reply.usage.tokens, cost: reply.usage.cost } }; break; }
+      }
+      this.log.set(log);
       this.pending.set(reply.pending);
     } catch (e) {
       this.log.update((l) => [...l, { role: 'assistant', content: (e as Error).message, error: true }]);

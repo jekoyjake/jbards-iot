@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { IOT_BACKEND, LiveChange } from '../backend/backend';
 import {
-  AgentRequest, Automation, Device, DeviceEvent, Template, TelemetryPoint,
+  AgentMessage, AgentRequest, Automation, Device, DeviceEvent, Template, TelemetryPoint,
 } from '../models';
 import { PlanInfo, PlanName, planProblem } from '../plans';
 import { ToastService } from './toast';
@@ -103,11 +103,16 @@ export class IotStore {
     await this.refreshPlan();
   }
   /** One turn of the AI chat. Errors are thrown to the chat page, which shows them in the conversation. */
-  async agentChat(req: AgentRequest) {
-    const reply = await this.api.agentChat(req);
-    if (reply.messages.some((m) => m.role === 'tool' && !m.isError)) await this.reloadData();   // the AI may have changed things
-    this.refreshPlan();
-    return reply;
+  async agentChat(req: AgentRequest, onMessage?: (m: AgentMessage) => void) {
+    let changed = false;   // a tool ran: the AI may have changed projects, devices or automations
+    try {
+      const reply = await this.api.agentChat(req, (m) => { if (m.role === 'tool' && !m.isError) changed = true; onMessage?.(m); });
+      if (reply.messages.some((m) => m.role === 'tool' && !m.isError)) changed = true;
+      return reply;
+    } finally {
+      if (changed) await this.reloadData();
+      this.refreshPlan();
+    }
   }
   /** Re-reads projects, devices and automations (after changes made outside this page). */
   async reloadData() {
