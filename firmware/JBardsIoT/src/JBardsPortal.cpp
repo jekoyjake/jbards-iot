@@ -13,6 +13,7 @@
 
 #if defined(ESP32)
   #include <Preferences.h>
+  #include <esp_mac.h>
 #else
   #include <EEPROM.h>
   #ifndef JB_EEPROM_OFFSET
@@ -162,9 +163,18 @@ void JBardsIoT::resetSettings() {
 }
 
 String JBardsIoT::setupName() const {
+#if defined(ESP32)
+  // Read the MAC from the chip: WiFi.macAddress() is all zeros until WiFi has started.
+  uint8_t m[6] = {0};
+  esp_read_mac(m, ESP_MAC_WIFI_STA);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "JBards-%02X%02X", m[4], m[5]);
+  return String(buf);
+#else
   String mac = WiFi.macAddress();
   mac.replace(":", "");
   return "JBards-" + mac.substring(8);
+#endif
 }
 
 /* ---------------- portal lifecycle ---------------- */

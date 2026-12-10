@@ -20,7 +20,8 @@
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" [class.active]="tab() === 'dashboard'" (click)="tab.set('dashboard')">Web dashboard</button>
       <button class="tab" role="tab" [class.active]="tab() === 'datastreams'" (click)="tab.set('datastreams')">Datastreams <span class="faint">{{ t.datastreams.length }}</span></button>
-      <button class="tab" role="tab" [class.active]="tab() === 'hardware'" (click)="tab.set('hardware')"><jb-icon name="cpu" [size]="14" /> Hardware <span class="faint">{{ t.io?.pins?.length ?? 0 }}</span></button>
+      <button class="tab" role="tab" [class.active]="tab() === 'hardware'" (click)="tab.set('hardware')"><jb-icon name="cpu" [size]="14" /> Hardware <span class="faint">{{ (t.io?.pins?.length ?? 0) + (t.io?.modules?.length ?? 0) }}</span></button>
+      <button class="tab" role="tab" [class.active]="tab() === 'logic'" (click)="tab.set('logic')"><jb-icon name="workflow" [size]="14" /> Logic <span class="faint">{{ t.io?.rules?.length ?? 0 }}</span></button>
       <button class="tab" role="tab" [class.active]="tab() === 'connect'" (click)="tab.set('connect')"><jb-icon name="key" [size]="14" /> Connect hardware</button>
       <button class="tab" role="tab" [class.active]="tab() === 'info'" (click)="tab.set('info')">Info</button>
     </div>
@@ -142,6 +143,9 @@
 
       @case ('hardware') {
         <jb-hardware-panel [template]="t" (edit)="mutate($event)" />
+      }
+      @case ('logic') {
+        <jb-logic-panel [template]="t" (edit)="mutate($event)" />
       }
       @case ('connect') {
         @if (source(); as s) { <jb-connect-panel [template]="s" /> }

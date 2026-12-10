@@ -67,9 +67,9 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
           }
           @if (lang() === 'Install firmware') {
             <li><b>Plug the board into this computer</b> with a USB <i>data</i> cable.
-              <span class="text-sm muted">Works with every Wi-Fi ESP32: ESP32, S2, S3, C3, C5, C6 and C61. Use Chrome or Edge.</span></li>
+              <span class="text-sm muted">Works with ESP32, S2, S3, C3, C5 and C6 boards. Use Chrome or Edge.</span></li>
             <li><b>Install the JBards firmware</b>, then pick the board's port.
-              <esp-web-install-button manifest="firmware/manifest.json" class="ewt">
+              <esp-web-install-button [attr.manifest]="manifestUrl" class="ewt">
                 <button slot="activate" class="btn primary"><jb-icon name="download" [size]="16" /> Install JBards firmware</button>
                 <span slot="unsupported" class="text-sm warn">Your browser can't install firmware. Open JBards IoT in Chrome or Edge on a computer.</span>
                 <span slot="not-allowed" class="text-sm warn">Installing needs a secure (https) page.</span>
@@ -129,6 +129,8 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
   `,
 })
 export class ConnectPanel {
+  /** A unique URL each visit, so the installer never uses an old cached manifest. */
+  protected readonly manifestUrl = `/firmware/manifest.json?t=${Date.now()}`;
   readonly template = input.required<Template>();
   readonly allowRotate = input(true);
   readonly compact = input(false);
@@ -187,6 +189,6 @@ function loadEspWebTools() {
   const s = document.createElement('script');
   s.id = 'esp-web-tools';
   s.type = 'module';
-  s.src = 'esp-web-tools/install-button.js';
+  s.src = '/esp-web-tools/install-button.js';
   document.head.appendChild(s);
 }

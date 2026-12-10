@@ -19,6 +19,14 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         <button class="btn primary" (click)="editing.set(store.newAutomation())" [disabled]="!store.devices().length"><jb-icon name="plus" /> New automation</button>
       </div>
 
+      <div class="card tip">
+        <jb-icon name="info" [size]="18" />
+        <div>
+          <b>Use Automations only for things the board can't do alone:</b> phone notifications, webhooks, or controlling a different board.
+          <p class="text-sm muted">For a button, sensor or timer switching an output on the same board, use the <b>Logic</b> tab in your project instead. It's instant and works without internet.</p>
+        </div>
+      </div>
+
       <div class="list">
         @for (a of store.automations(); track a.id) {
           <article class="card rule" [class.off]="!a.enabled">
@@ -48,6 +56,9 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     </div>
     @if (editing(); as a) { <jb-automation-editor [automation]="a" (closed)="editing.set(null)" /> }`,
   styles: `
+    .tip { display: flex; gap: var(--sp-3); align-items: flex-start; margin-bottom: var(--sp-4); border-color: color-mix(in srgb, var(--c-primary) 35%, var(--border)); }
+    .tip > jb-icon { color: var(--c-primary); flex: none; margin-top: 2px; }
+    .tip p { margin: 4px 0 0; }
     .list { display: grid; gap: var(--sp-4); }
     .rule { display: flex; flex-direction: column; gap: var(--sp-4); transition: opacity var(--dur-med); }
     .rule.off { opacity: .55; }

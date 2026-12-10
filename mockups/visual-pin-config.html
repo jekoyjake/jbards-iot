@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Visual pin setup · sample · JBards IoT</title>
+<style>
+  :root {
+    --bg: #070b14; --bg-elev: #0b1220; --surface: #0f172a; --surface-hover: #16213a;
+    --border: #1e293b; --border-strong: #2b3a55;
+    --text: #e2e8f0; --muted: #94a3b8; --faint: #64748b;
+    --primary: #22d3ee; --secondary: #8b5cf6; --warning: #fbbf24; --danger: #f87171; --success: #34d399;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #0e2a3a55, transparent), var(--bg); color: var(--text); font: 14px/1.45 var(--body); }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  .sample { display: inline-flex; gap: 8px; align-items: center; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--warning);
+    border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); padding: 4px 10px; border-radius: 99px; margin-bottom: 14px; }
+  .eyebrow { font: 700 11px var(--mono); letter-spacing: .16em; color: var(--primary); text-transform: uppercase; }
+  h1 { margin: 4px 0 0; font-size: 26px; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin: 18px 0 20px; }
+  .tabs span { padding: 10px 2px; color: var(--muted); font-weight: 600; }
+  .tabs span.on { color: var(--text); box-shadow: inset 0 -2px 0 var(--primary); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .head h3 { margin: 0; font-size: 16px; }
+  .head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; flex: none; }
+  .seg span { padding: 6px 12px; font-size: 13px; color: var(--muted); }
+  .seg span.on { background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--text); }
+  .boardsel { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .boardsel b { color: var(--text); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  .pin { cursor: pointer; }
+  .pin:focus { outline: none; }
+  .pin:hover .hole, .pin:focus-visible .hole { stroke: #fff; stroke-width: 2.5; }
+  .pin.power { cursor: default; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  .panel { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .pinhead { display: flex; align-items: baseline; gap: 10px; }
+  .pinhead h2 { margin: 0; font-size: 22px; }
+  .pinhead .lbl { font: 600 12px var(--mono); color: var(--muted); border: 1px solid var(--border-strong); padding: 2px 8px; border-radius: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 600 11px var(--mono); padding: 3px 8px; border-radius: 99px; background: var(--surface-hover); color: var(--muted); border: 1px solid var(--border); }
+  .note { display: flex; gap: 8px; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; }
+  .note.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 9%, transparent); }
+  .note.info { color: var(--muted); background: var(--bg-elev); }
+  .current { padding: 10px 12px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); }
+  .current .k { font: 700 10px var(--mono); letter-spacing: .14em; color: var(--faint); }
+  .current .v { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  input.field, select.field { width: 100%; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 13px var(--body); }
+  .grp { font: 700 10px var(--mono); letter-spacing: .14em; color: var(--faint); margin: 2px 0 6px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .opt { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 10px; cursor: pointer; font: 500 13px var(--body);
+    box-shadow: inset 3px 0 0 var(--c); display: flex; flex-direction: column; gap: 2px; }
+  .opt:hover:not(:disabled) { background: var(--surface-hover); }
+  .opt small { color: var(--faint); font-size: 11px; line-height: 1.25; }
+  .opt.sel { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
+  .opt:disabled { opacity: .45; cursor: not-allowed; }
+  .opt:disabled small { color: var(--warning); }
+  .btn { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; font: 600 13px var(--body); }
+  .btn:hover { background: var(--surface-hover); }
+  .btn.danger { color: var(--danger); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+
+  .lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-top: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font: 700 10px var(--mono); letter-spacing: .14em; color: var(--faint); padding: 6px 8px; border-bottom: 1px solid var(--border); text-transform: uppercase; }
+  td { padding: 8px; border-bottom: 1px solid var(--border); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--bg-elev); }
+  .mono { font-family: var(--mono); }
+  .wire { display: flex; flex-direction: column; gap: 12px; }
+  .wire h4 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .wire ul { margin: 0; padding-left: 18px; color: var(--muted); }
+  .wire li b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+  .foot { margin-top: 18px; color: var(--faint); font-size: 12px; }
+  @media (max-width: 1000px) { .layout, .lower { grid-template-columns: 1fr; } .panel { position: static; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sample">Sample · how the visual pin setup could look · click any pin</div>
+  <div class="eyebrow">Project · 2 devices</div>
+  <h1>Pet Feeder</h1>
+  <div class="tabs"><span>Web dashboard</span><span>Datastreams 7</span><span class="on">Hardware 9</span><span>Logic 2</span><span>Connect hardware</span><span>Info</span></div>
+
+  <div class="layout">
+    <div class="card">
+      <div class="head">
+        <div><h3>Pins</h3><p>Click a pin on the board to choose what's connected to it. Modules like the LCD pick their partner pin for you.</p></div>
+        <div class="seg"><span class="on">Board view</span><span>Table view</span></div>
+      </div>
+      <div class="boardsel">Board: <b>ESP32 DevKit V1 (30 pins, ESP-WROOM-32)</b></div>
+      <svg id="board" viewBox="0 0 760 630" role="img" aria-label="ESP32 DevKit V1 board, click a pin"></svg>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside class="card panel" id="panel"></aside>
+  </div>
+
+  <div class="lower">
+    <div class="card">
+      <div class="head"><div><h3>Pin plan</h3><p>Everything that's connected, in one list. Click a row to select the pin.</p></div></div>
+      <table><thead><tr><th>GPIO</th><th>Board</th><th>Used for</th><th>Datastream / role</th></tr></thead><tbody id="plan"></tbody></table>
+    </div>
+    <div class="card">
+      <div class="head"><div><h3>How to wire it</h3><p>Made from your pin plan.</p></div></div>
+      <div class="wire" id="wiring"></div>
+    </div>
+  </div>
+  <p class="foot">Sample only: nothing here is saved or sent to a board. Pin facts follow the ESP32 DevKit V1 pinout (ADC, touch, DAC, I2C, SPI and serial pins).</p>
+</div>
+
+<script>
+/* ---------------- the board: DOIT ESP32 DevKit V1, 30 pins ---------------- */
+const LEFT = [
+  { power: 'EN', note: 'Reset button line' },
+  { g: 36, b: 'VP' }, { g: 39, b: 'VN' }, { g: 34, b: 'D34' }, { g: 35, b: 'D35' }, { g: 32, b: 'D32' }, { g: 33, b: 'D33' },
+  { g: 25, b: 'D25' }, { g: 26, b: 'D26' }, { g: 27, b: 'D27' }, { g: 14, b: 'D14' }, { g: 12, b: 'D12' }, { g: 13, b: 'D13' },
+  { power: 'GND' }, { power: 'VIN', note: '5V from USB' },
+];
+const RIGHT = [
+  { g: 23, b: 'D23' }, { g: 22, b: 'D22' }, { g: 1, b: 'TX0' }, { g: 3, b: 'RX0' }, { g: 21, b: 'D21' }, { g: 19, b: 'D19' },
+  { g: 18, b: 'D18' }, { g: 5, b: 'D5' }, { g: 17, b: 'TX2' }, { g: 16, b: 'RX2' }, { g: 4, b: 'D4' }, { g: 2, b: 'D2' },
+  { g: 15, b: 'D15' }, { power: 'GND' }, { power: '3V3', note: '3.3V out' },
+];
+/* What each GPIO can do (from the pinout) */
+const CAPS = {
+  36: { adc: 'ADC1_0', inputOnly: true }, 39: { adc: 'ADC1_3', inputOnly: true }, 34: { adc: 'ADC1_6', inputOnly: true }, 35: { adc: 'ADC1_7', inputOnly: true },
+  32: { adc: 'ADC1_4', touch: 'Touch 9' }, 33: { adc: 'ADC1_5', touch: 'Touch 8' },
+  25: { adc: 'ADC2_8', dac: 'DAC1' }, 26: { adc: 'ADC2_9', dac: 'DAC2' }, 27: { adc: 'ADC2_7', touch: 'Touch 7' },
+  14: { adc: 'ADC2_6', touch: 'Touch 6' }, 12: { adc: 'ADC2_5', touch: 'Touch 5', strap: 'Boot pin: must be LOW at power-up, or the board won\'t start' },
+  13: { adc: 'ADC2_4', touch: 'Touch 4' },
+  23: { bus: 'MOSI' }, 22: { bus: 'I2C SCL' }, 21: { bus: 'I2C SDA' }, 19: { bus: 'MISO' }, 18: { bus: 'SCK' },
+  5: { bus: 'CS', strap: 'Boot pin: keep it free of pull-downs at power-up' },
+  1: { bus: 'TX0', usb: true }, 3: { bus: 'RX0', usb: true },
+  17: { bus: 'TX2' }, 16: { bus: 'RX2' },
+  4: { adc: 'ADC2_0', touch: 'Touch 0' }, 2: { adc: 'ADC2_2', touch: 'Touch 2', strap: 'Boot pin · the blue LED on the board' },
+  15: { adc: 'ADC2_3', touch: 'Touch 3', strap: 'Boot pin: keep it free of pull-downs at power-up' },
+};
+
+/* ---------------- what a pin can be used for ---------------- */
+const KINDS = {
+  out:    { label: 'Output', hint: 'Relay, LED, buzzer', color: '#22d3ee', group: 'Basic' },
+  in:     { label: 'Input', hint: 'Button, switch, sensor', color: '#a78bfa', group: 'Basic' },
+  analog: { label: 'Analog input', hint: 'Potentiometer, soil, light', color: '#34d399', group: 'Basic' },
+  pwm:    { label: 'Dimmer (PWM)', hint: 'LED brightness, fan speed', color: '#fbbf24', group: 'Basic' },
+  servo:  { label: 'Servo', hint: 'Angle 0–180°', color: '#fb923c', group: 'Basic' },
+  dht22:  { label: 'DHT22', hint: 'Temperature + humidity', color: '#f472b6', group: 'Sensors' },
+  ds18b20:{ label: 'DS18B20', hint: 'Waterproof temperature', color: '#f472b6', group: 'Sensors' },
+  lcd:    { label: 'LCD 16x2 (I2C)', hint: 'Uses 2 pins: SDA + SCL', color: '#60a5fa', group: 'Modules' },
+  gsm:    { label: 'SIM800L / SIM900', hint: 'SMS · uses 2 pins: RX + TX', color: '#f87171', group: 'Modules' },
+  led:    { label: 'Status LED', hint: 'Blinks while connecting', color: '#cbd5e1', group: 'Board' },
+};
+
+/* ---------------- sample project (Pet Feeder) ---------------- */
+const state = {
+  sel: 21,
+  pins: {
+    26: { kind: 'out', name: 'Feeder relay', v: 1 },
+    27: { kind: 'in', name: 'Feed button', v: 0 },
+    32: { kind: 'dht22', name: 'Temperature', v: 2, v2: 3 },
+    34: { kind: 'analog', name: 'Food level', v: 4 },
+    2:  { kind: 'led', name: 'Status LED' },
+    21: { kind: 'lcd', role: 'SDA', partner: 22 },
+    22: { kind: 'lcd', role: 'SCL', partner: 21 },
+    16: { kind: 'gsm', role: 'RX', partner: 17 },
+    17: { kind: 'gsm', role: 'TX', partner: 16 },
+  },
+};
+let nextV = 5;
+
+/* Why a pin can't be used for something ("" = fine). */
+function blocked(g, kind) {
+  const c = CAPS[g] || {};
+  if (c.usb) return 'Used by the USB cable (Serial Monitor and installing)';
+  const drives = ['out', 'pwm', 'servo', 'dht22', 'ds18b20', 'lcd', 'gsm', 'led'];
+  if (c.inputOnly && drives.includes(kind) && !(kind === 'gsm')) return 'This pin can only read, not send';
+  if (kind === 'gsm' && c.inputOnly) return 'Can only be the RX pin, and its partner must send: pick another pin';
+  if (kind === 'analog' && !c.adc) return 'No analog reader on this pin';
+  if (kind === 'analog' && c.adc.startsWith('ADC2')) return 'ADC2: reads 0 while WiFi is on. Use D32–D35, VP or VN';
+  return '';
+}
+const free = (g) => !state.pins[g];
+function partnerFor(kind, g) {
+  // Modules: the usual partner pin, or the first free one that works.
+  const pref = kind === 'lcd' ? { 21: 22, 22: 21 } : { 16: 17, 17: 16 };
+  const want = pref[g] ?? (kind === 'lcd' ? 22 : 17);
+  if (want !== g && (free(want) || state.pins[want]?.kind === kind) && !blocked(want, kind)) return want;
+  const all = [...LEFT, ...RIGHT].filter((p) => p.g !== undefined).map((p) => p.g);
+  return all.find((x) => x !== g && free(x) && !blocked(x, kind) && !(CAPS[x] || {}).strap);
+}
+function roleFor(kind, g, partner) {
+  if (kind === 'lcd') return g === 22 || (g !== 21 && partner === 21) ? 'SCL' : 'SDA';
+  return g === 17 || (g !== 16 && partner === 16) ? 'TX' : 'RX';
+}
+
+/* ---------------- edits ---------------- */
+function clearPin(g) {
+  const p = state.pins[g];
+  if (!p) return;
+  if (p.partner !== undefined && state.pins[p.partner]?.kind === p.kind) delete state.pins[p.partner];
+  delete state.pins[g];
+}
+function assign(g, kind) {
+  clearPin(g);
+  if (kind === 'lcd' || kind === 'gsm') {
+    for (const [x, p] of Object.entries(state.pins)) if (p.kind === kind) delete state.pins[x];   // one of each module
+    const partner = partnerFor(kind, g);
+    if (partner === undefined) return;
+    clearPin(partner);
+    const role = roleFor(kind, g, partner);
+    const other = kind === 'lcd' ? (role === 'SDA' ? 'SCL' : 'SDA') : (role === 'RX' ? 'TX' : 'RX');
+    state.pins[g] = { kind, role, partner };
+    state.pins[partner] = { kind, role: other, partner: g };
+  } else if (kind === 'led') {
+    for (const [x, p] of Object.entries(state.pins)) if (p.kind === 'led') delete state.pins[x];
+    state.pins[g] = { kind, name: 'Status LED' };
+  } else {
+    const names = { out: 'Output', in: 'Button', analog: 'Analog', pwm: 'Dimmer', servo: 'Servo', dht22: 'Temperature', ds18b20: 'Temperature' };
+    state.pins[g] = { kind, name: names[kind], v: nextV++ };
+    if (kind === 'dht22') state.pins[g].v2 = nextV++;
+  }
+  render();
+}
+
+/* ---------------- drawing ---------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+const textW = (s, px = 11) => s.length * px * 0.62 + 16;
+function pill(parent, x, y, s, { fill, stroke, color, anchor = 'start', mono = true, bold = false }) {
+  const w = textW(s);
+  const x0 = anchor === 'end' ? x - w : x;
+  parent.append(el('rect', { x: x0, y: y - 10, width: w, height: 20, rx: 6, fill, stroke: stroke || 'none' }));
+  parent.append(el('text', { x: x0 + w / 2, y: y + 4, 'text-anchor': 'middle', fill: color, 'font-size': 11, 'font-family': mono ? 'ui-monospace, Consolas, monospace' : 'Segoe UI, sans-serif', 'font-weight': bold ? 700 : 600 }, s));
+  return w;
+}
+function pinUse(g) {
+  const p = state.pins[g];
+  if (!p) return null;
+  if (p.kind === 'lcd') return `LCD ${p.role}`;
+  if (p.kind === 'gsm') return `SIM800L ${p.role}`;
+  return p.name;
+}
+
+function drawBoard() {
+  const svg = document.getElementById('board');
+  svg.replaceChildren();
+  const BX = 260, BW = 240, Y0 = 92, STEP = 32;
+  // board
+  svg.append(el('rect', { x: BX, y: 16, width: BW, height: 596, rx: 16, fill: '#111827', stroke: '#334155', 'stroke-width': 1.5 }));
+  for (const [cx, cy] of [[BX + 16, 32], [BX + BW - 16, 32], [BX + 16, 596], [BX + BW - 16, 596]])
+    svg.append(el('circle', { cx, cy, r: 6, fill: '#070b14', stroke: '#475569' }));
+  // ESP-WROOM-32 module + antenna
+  svg.append(el('rect', { x: BX + 62, y: 34, width: BW - 124, height: 176, rx: 6, fill: '#1f2937', stroke: '#475569' }));
+  const ant = `M${BX + 74} 64 h18 v-18 h14 v18 h14 v-18 h14 v18 h14 v-18 h14 v18 h12`;
+  svg.append(el('path', { d: ant, fill: 'none', stroke: '#64748b', 'stroke-width': 2 }));
+  svg.append(el('rect', { x: BX + 74, y: 78, width: BW - 148, height: 118, rx: 4, fill: '#cbd5e1' }));
+  svg.append(el('text', { x: BX + BW / 2, y: 128, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 10.5, 'font-weight': 800, 'font-family': 'Segoe UI, sans-serif' }, 'ESP-WROOM-32'));
+  svg.append(el('text', { x: BX + BW / 2, y: 148, 'text-anchor': 'middle', fill: '#334155', 'font-size': 10, 'font-family': 'ui-monospace, monospace' }, 'WiFi · Bluetooth'));
+  // USB, EN, BOOT, LEDs
+  svg.append(el('rect', { x: BX + BW / 2 - 26, y: 596, width: 52, height: 26, rx: 4, fill: '#94a3b8' }));
+  svg.append(el('text', { x: BX + BW / 2, y: 590, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 9, 'font-family': 'ui-monospace, monospace' }, 'USB'));
+  for (const [x, t] of [[BX + 84, 'EN'], [BX + BW - 84, 'BOOT']]) {
+    svg.append(el('rect', { x: x - 11, y: 560, width: 22, height: 22, rx: 3, fill: '#1e293b', stroke: '#475569' }));
+    svg.append(el('circle', { cx: x, cy: 571, r: 6, fill: '#334155' }));
+    svg.append(el('text', { x, y: 593, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 9, 'font-family': 'ui-monospace, monospace' }, t));
+  }
+  svg.append(el('rect', { x: BX + 86, y: 236, width: 14, height: 8, rx: 2, fill: '#ef4444' }));
+  svg.append(el('text', { x: BX + 93, y: 258, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 8, 'font-family': 'ui-monospace, monospace' }, 'PWR'));
+  const ledOn = state.pins[2]?.kind === 'led';
+  svg.append(el('rect', { x: BX + BW - 100, y: 236, width: 14, height: 8, rx: 2, fill: ledOn ? '#60a5fa' : '#1d4ed8' }));
+  svg.append(el('text', { x: BX + BW - 93, y: 258, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 8, 'font-family': 'ui-monospace, monospace' }, 'GPIO 2'));
+
+  const side = (list, left) => list.forEach((p, i) => {
+    const y = Y0 + i * STEP;
+    const hx = left ? BX + 16 : BX + BW - 16;
+    const g = el('g', { class: 'pin' + (p.power ? ' power' : ''), tabindex: p.power ? -1 : 0, role: p.power ? 'img' : 'button' });
+    const use = p.g !== undefined ? state.pins[p.g] : null;
+    const color = use ? KINDS[use.kind].color : null;
+    const selected = p.g !== undefined && state.sel === p.g;
+    // row hit area
+    if (!p.power) g.append(el('rect', { x: left ? 8 : BX + BW - 30, y: y - 15, width: left ? BX + 30 - 8 : 760 - (BX + BW - 30) - 8, height: 30, rx: 8,
+      fill: selected ? 'rgba(34,211,238,.10)' : 'transparent', stroke: selected ? 'rgba(34,211,238,.55)' : 'none' }));
+    // hole
+    g.append(el('circle', { class: 'hole', cx: hx, cy: y, r: 9, fill: color || (p.power ? '#475569' : '#0b1220'),
+      stroke: p.power ? (p.power === 'GND' ? '#64748b' : '#ef4444') : '#d4a017', 'stroke-width': 2 }));
+    if (color) g.append(el('circle', { cx: hx, cy: y, r: 3.5, fill: '#0b1220' }));
+    // label printed on the board
+    g.append(el('text', { x: left ? hx + 16 : hx - 16, y: y + 4, 'text-anchor': left ? 'start' : 'end', fill: '#e2e8f0', 'font-size': 11, 'font-weight': 600, 'font-family': 'ui-monospace, monospace' }, p.power || p.b));
+    // outside: GPIO number, then what it's used for (or what it can do)
+    const out = left ? BX - 10 : BX + BW + 10;
+    if (p.power) {
+      pill(g, out, y, p.power === 'GND' ? 'GND' : p.power === 'EN' ? 'ENABLE' : p.power, { fill: p.power === 'GND' ? '#1e293b' : p.power === 'EN' ? '#14532d' : '#7f1d1d', color: '#e2e8f0', anchor: left ? 'end' : 'start' });
+    } else {
+      const w = pill(g, out, y, 'GPIO ' + p.g, { fill: '#1e293b', stroke: '#334155', color: '#e2e8f0', anchor: left ? 'end' : 'start' });
+      const x2 = left ? out - w - 8 : out + w + 8;
+      const u = pinUse(p.g);
+      if (u) pill(g, x2, y, u, { fill: color, color: '#0b1220', anchor: left ? 'end' : 'start', mono: false, bold: true });
+      else {
+        const c = CAPS[p.g] || {};
+        const hint = c.usb ? 'USB serial · avoid' : [c.bus, c.adc, c.touch, c.dac].filter(Boolean).slice(0, 2).join(' · ') + (c.inputOnly ? ' · in only' : '');
+        g.append(el('text', { x: x2, y: y + 4, 'text-anchor': left ? 'end' : 'start', fill: c.usb ? '#f87171' : '#64748b', 'font-size': 10.5, 'font-family': 'ui-monospace, monospace' }, hint));
+      }
+      if ((CAPS[p.g] || {}).strap && !u) g.append(el('text', { x: left ? out - w - 2 : out + w + 2, y: y - 7, 'text-anchor': 'middle', fill: '#fbbf24', 'font-size': 11 }, '!'));
+      g.addEventListener('click', () => { state.sel = p.g; render(); });
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); state.sel = p.g; render(); } });
+    }
+    const title = el('title');
+    title.textContent = p.power ? `${p.power}${p.note ? ' · ' + p.note : ''}` : `GPIO ${p.g} (${p.b})${pinUse(p.g) ? ' · ' + pinUse(p.g) : ''}`;
+    g.append(title);
+    svg.append(g);
+  });
+  side(LEFT, true);
+  side(RIGHT, false);
+}
+
+/* ---------------- side panel ---------------- */
+function boardLabel(g) { return [...LEFT, ...RIGHT].find((p) => p.g === g)?.b ?? ''; }
+function drawPanel() {
+  const panel = document.getElementById('panel');
+  const g = state.sel;
+  if (g === undefined) { panel.innerHTML = '<div class="empty">Click a pin on the board.</div>'; return; }
+  const c = CAPS[g] || {};
+  const p = state.pins[g];
+  const chips = [c.bus, c.adc, c.touch, c.dac, c.inputOnly && 'input only'].filter(Boolean).map((x) => `<span class="chip">${x}</span>`).join('');
+  const notes = [];
+  if (c.strap) notes.push(['warn', c.strap]);
+  if (c.usb) notes.push(['warn', 'Wired to the USB chip: using it breaks Serial Monitor and installing firmware.']);
+  if (c.adc?.startsWith('ADC2')) notes.push(['info', 'Analog (ADC2) doesn\'t work while WiFi is on.']);
+  if (c.inputOnly) notes.push(['info', 'Input only: good for buttons and analog sensors, not for relays or LEDs.']);
+
+  let current = '';
+  if (p) {
+    const k = KINDS[p.kind];
+    let detail = '';
+    if (p.kind === 'lcd') detail = `<div class="row" style="color:var(--muted);font-size:12.5px">${p.role} pin · partner: GPIO ${p.partner} (${p.role === 'SDA' ? 'SCL' : 'SDA'})</div>
+      <div class="row"><select class="field" aria-label="LCD size"><option>16 x 2</option><option>20 x 4</option></select><select class="field" aria-label="I2C address"><option>Find automatically</option><option>0x27</option><option>0x3F</option></select></div>`;
+    else if (p.kind === 'gsm') detail = `<div class="row" style="color:var(--muted);font-size:12.5px">Board ${p.role} → module ${p.role === 'RX' ? 'TXD' : 'RXD'} · partner: GPIO ${p.partner}</div>
+      <div class="row"><select class="field" aria-label="Speed"><option>9600 baud (usual)</option><option>19200</option><option>115200</option></select></div>`;
+    else if (p.kind !== 'led') detail = `<div class="row"><input class="field" value="${p.name}" aria-label="Name" /><select class="field" style="max-width:120px" aria-label="Datastream"><option>V${p.v}</option></select></div>`
+      + (p.v2 !== undefined ? `<div class="row" style="color:var(--muted);font-size:12.5px">Humidity → V${p.v2}</div>` : '');
+    current = `<div class="current"><div class="k">CONNECTED</div><div class="v"><span class="dot" style="background:${k.color}"></span>${k.label}</div>${detail}
+      <div class="row"><button class="btn danger" id="free">Free this pin</button></div></div>`;
+  }
+
+  const groups = {};
+  for (const [kind, k] of Object.entries(KINDS)) (groups[k.group] ??= []).push([kind, k]);
+  const opts = Object.entries(groups).map(([name, list]) => `<div><div class="grp">${name.toUpperCase()}</div><div class="opts">${list.map(([kind, k]) => {
+    const why = blocked(g, kind);
+    let hint = k.hint;
+    if (!why && (kind === 'lcd' || kind === 'gsm')) {
+      const partner = partnerFor(kind, g);
+      const role = roleFor(kind, g, partner);
+      hint = partner === undefined ? 'No free partner pin' : `This pin ${role}, GPIO ${partner} ${kind === 'lcd' ? (role === 'SDA' ? 'SCL' : 'SDA') : (role === 'RX' ? 'TX' : 'RX')}`;
+    }
+    return `<button class="opt${p?.kind === kind ? ' sel' : ''}" style="--c:${k.color}" data-kind="${kind}" ${why ? 'disabled' : ''} title="${why || k.hint}">${k.label}<small>${why || hint}</small></button>`;
+  }).join('')}</div></div>`).join('');
+
+  panel.innerHTML = `
+    <div class="pinhead"><h2>GPIO ${g}</h2><span class="lbl">${boardLabel(g)}</span></div>
+    ${chips ? `<div class="chips">${chips}</div>` : ''}
+    ${notes.map(([t, n]) => `<div class="note ${t}">${t === 'warn' ? '⚠' : 'ℹ'} <span>${n}</span></div>`).join('')}
+    ${current}
+    <div><div class="grp" style="margin-bottom:8px">${p ? 'CHANGE TO' : 'USE THIS PIN FOR'}</div>${opts}</div>`;
+  panel.querySelectorAll('.opt:not(:disabled)').forEach((b) => b.addEventListener('click', () => assign(g, b.dataset.kind)));
+  panel.querySelector('#free')?.addEventListener('click', () => { clearPin(g); render(); });
+}
+
+/* ---------------- lists ---------------- */
+function drawLists() {
+  const rows = Object.entries(state.pins).map(([g, p]) => [+g, p]).sort((a, b) => a[0] - b[0]);
+  document.getElementById('plan').innerHTML = rows.map(([g, p]) => {
+    const k = KINDS[p.kind];
+    const role = p.kind === 'lcd' || p.kind === 'gsm' ? `${p.role} (with GPIO ${p.partner})` : p.kind === 'led' ? 'board' : `V${p.v} · ${p.name}${p.v2 !== undefined ? ` + V${p.v2} humidity` : ''}`;
+    return `<tr class="click" data-g="${g}"><td class="mono">GPIO ${g}</td><td class="mono">${boardLabel(g)}</td><td><span class="dot" style="display:inline-block;background:${k.color};margin-right:8px"></span>${k.label}</td><td>${role}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" style="color:var(--muted)">Nothing connected yet.</td></tr>';
+  document.querySelectorAll('#plan tr.click').forEach((tr) => tr.addEventListener('click', () => { state.sel = +tr.dataset.g; render(); }));
+
+  const find = (kind, role) => Object.entries(state.pins).find(([, p]) => p.kind === kind && p.role === role)?.[0];
+  const w = [];
+  const sda = find('lcd', 'SDA'), scl = find('lcd', 'SCL');
+  if (sda) w.push(`<div><h4><span class="dot" style="background:${KINDS.lcd.color}"></span>LCD 16x2 (I2C backpack)</h4><ul>
+    <li>VCC → <b>VIN</b> (5V)</li><li>GND → <b>GND</b></li><li>SDA → <b>GPIO ${sda}</b> (${boardLabel(+sda)})</li><li>SCL → <b>GPIO ${scl}</b> (${boardLabel(+scl)})</li>
+    <li>No text? Turn the blue contrast screw on the back.</li></ul></div>`);
+  const rx = find('gsm', 'RX'), tx = find('gsm', 'TX');
+  if (rx) w.push(`<div><h4><span class="dot" style="background:${KINDS.gsm.color}"></span>SIM800L / SIM900</h4><ul>
+    <li>Module <b>TXD</b> → <b>GPIO ${rx}</b> (${boardLabel(+rx)})</li><li>Module <b>RXD</b> → <b>GPIO ${tx}</b> (${boardLabel(+tx)})</li>
+    <li>GND → <b>GND</b> (shared with the board)</li>
+    <li>Power: SIM800L needs its own <b>3.7–4.2 V, 2 A</b> supply (Li-ion cell or buck converter). Not the 3V3 pin.</li></ul></div>`);
+  const simple = rows.filter(([, p]) => !['lcd', 'gsm', 'led'].includes(p.kind));
+  if (simple.length) w.push(`<div><h4>Other pins</h4><ul>${simple.map(([g, p]) => `<li>${p.name} → <b>GPIO ${g}</b> (${boardLabel(g)})${p.kind === 'in' ? ', other leg to GND' : p.kind === 'dht22' ? ', + VCC 3.3V, GND' : ''}</li>`).join('')}</ul></div>`);
+  document.getElementById('wiring').innerHTML = w.join('') || '<p style="color:var(--muted)">Connect something to see wiring steps.</p>';
+
+  document.getElementById('legend').innerHTML = Object.values(KINDS).filter((k, i, a) => a.findIndex((x) => x.color === k.color) === i)
+    .map((k) => `<span><i style="background:${k.color}"></i>${k.group === 'Sensors' ? 'Sensors' : k.label}</span>`).join('')
+    + '<span><i style="background:#fbbf24;border-radius:50%"></i>! = boot pin, take care</span>';
+}
+
+function render() { drawBoard(); drawPanel(); drawLists(); }
+render();
+</script>
+</body>
+</html>

@@ -70,6 +70,109 @@ export interface IoConfig {
   pins?: IoPin[];
   led?: number;            // status LED GPIO
   button?: number;         // setup (BOOT) button GPIO
+  /** Logic tab: rules the board runs itself (works offline). */
+  rules?: BoardRule[];
+  /** Project timezone, minutes east of UTC, for "at time" rules. */
+  tz?: number;
+  /** Contact names Logic sends SMS to ("Owner"); each device sets the real numbers. */
+  contacts?: string[];
+  /** Shared I2C bus: every I2C module uses these two pins, each at its own address. */
+  i2c?: { sda: number; scl: number; khz?: number };
+  /** Shared SPI bus: every SPI module uses these three pins, each with its own CS pin. */
+  spi?: { sck: number; miso: number; mosi: number };
+  /** Add-on modules (Hardware tab → Modules): displays, sensors, serial devices, radios, custom ones. */
+  modules?: IoModule[];
+}
+
+/**
+ * One add-on module. `type` is a catalog key (core/modules-catalog.ts) or custom_uart / custom_i2c / custom_spi.
+ * I2C and SPI modules share the bus pins in IoConfig; `pins` holds the module's own pins (CS, RX/TX, TRIG…).
+ */
+export interface IoModule {
+  id: string;                               // short, unique in the project: "m1"
+  type: string;
+  name?: string;
+  pins?: Record<string, number>;            // role → GPIO
+  addr?: number;                            // I2C address (0 = find it)
+  baud?: number;                            // UART speed
+  opt?: Record<string, string | number | boolean>;
+  out?: Record<string, number>;             // reading → datastream it writes
+  in?: Record<string, number>;              // input → datastream it follows
+  every?: number;                           // seconds between readings
+  con?: number;                             // console datastream (string): commands in, replies out
+  /* custom modules */
+  proto?: CustomProto;                      // UART: how the module talks
+  frame?: string;                           // UART: data bits, parity, stop bits ("8N1")
+  eol?: string;                             // UART text: line ending ("\r\n")
+  de?: number;                              // UART: RS485 driver-enable GPIO
+  mode?: number;                            // SPI mode 0–3
+  khz?: number;                             // SPI clock
+  init?: CustomStep[];                      // sent once at start
+  polls?: CustomPoll[];                     // asked every N seconds, answer → datastream
+  listens?: CustomListen[];                 // messages the module sends by itself
+  /* radio links (ESP-NOW, LoRa, nRF24) */
+  group?: string;                           // boards with the same group name talk to each other
+  share?: number[];                         // datastreams sent to the group when they change
+  recv?: { from: number; to: number }[];    // remote V`from` → local V`to`
+}
+export type CustomProto = 'at' | 'line' | 'raw' | 'modbus';
+/** A command: UART text ("AT+CSQ") or hex ("FF 01 86"), I2C register write, SPI bytes. `expect` = reply to wait for. */
+export interface CustomStep { send: string; reg?: number; expect?: string; ms?: number; }
+/** How to pull a number out of a reply. */
+export interface CustomParse {
+  find?: string;                            // text: "+CSQ: {n}," ({n} = the number); empty = first number
+  at?: number;                              // binary: first byte
+  type?: 'u8' | 's8' | 'u16' | 's16' | 'u32' | 's32' | 'f32';
+  le?: boolean;                             // binary: little-endian (low byte first)
+  shift?: number;                           // binary: shift right after reading
+  mask?: number;                            // binary: keep these bits
+  scale?: number;                           // value × scale + add
+  add?: number;
+  dec?: number;                             // decimals to report
+}
+export interface CustomPoll extends CustomStep, CustomParse {
+  every: number;                            // seconds
+  v: number;                                // datastream the number goes to
+  len?: number;                             // I2C / SPI: bytes to read
+  id?: number;                              // Modbus: device address
+  fn?: 3 | 4;                               // Modbus: holding (3) or input (4) registers
+}
+/** "When the module says …": `match` may contain {n} to capture a number into `v`. */
+export interface CustomListen { match: string; v?: number; }
+
+/* ---------- On-board rules (Logic tab), run by the JBards firmware ---------- */
+export type RuleTriggerType = 'on' | 'off' | 'change' | 'above' | 'below' | 'every' | 'time' | 'boot' | 'msg';
+export interface RuleTrigger {
+  type: RuleTriggerType;
+  v?: number;              // datastream (on/off/change/above/below)
+  x?: number;              // threshold (above/below)
+  secs?: number;           // every
+  at?: string;             // time, "HH:MM"
+  days?: number[];         // time, 0 = Sunday
+  m?: string;              // msg: module id
+  text?: string;           // msg: the message contains this text ("" = any message)
+}
+export interface RuleCondition { v: number; op: CompareOp; x: number; }
+export type RuleActionType = 'set' | 'toggle' | 'pulse' | 'wait' | 'cmd';
+export interface RuleAction {
+  type: RuleActionType;
+  v?: number;              // target datastream (set, toggle, pulse)
+  x?: number;              // value (set, pulse, cmd number)
+  secs?: number;           // pulse length / wait time
+  m?: string;              // cmd: module id
+  cmd?: string;            // cmd: what to do ("show", "sms", "play"…), from the module's catalog entry
+  to?: string;             // cmd sms / call: phone number, e.g. +639171234567
+  text?: string;           // cmd text; {V2} is replaced by the current value of V2
+  line?: number;           // cmd show: 1-based line
+  reg?: number;            // cmd send (custom I2C / Modbus): register
+}
+export interface BoardRule {
+  id: string;
+  name: string;
+  on: boolean;
+  when: RuleTrigger | null;
+  if?: RuleCondition[];
+  do: RuleAction[];
 }
 
 export type DeviceStatus = 'online' | 'offline';
@@ -90,6 +193,8 @@ export interface Device {
   lat?: number | null;
   lng?: number | null;
   tags: string[];
+  /** Phone numbers for the project's contact names: { Owner: "+639171234567" }. Sent to the board. */
+  contacts?: Record<string, string>;
   createdAt: string;
 }
 

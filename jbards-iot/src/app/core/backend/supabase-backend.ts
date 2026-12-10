@@ -23,6 +23,7 @@ const toDevice = (r: Row): Device => ({
   id: r['id'], templateId: r['template_id'], name: r['name'], authToken: r['auth_token'], hardwareId: r['hardware_id'] ?? null, status: r['status'],
   lastSeenAt: r['last_seen_at'], firmwareVersion: r['firmware_version'], chip: r['chip'] ?? null, ip: r['ip'],
   lat: r['lat'], lng: r['lng'], tags: r['tags'] ?? [], createdAt: r['created_at'],
+  ...(r['contacts'] !== undefined ? { contacts: r['contacts'] ?? {} } : {}),   // once the database has the column
 });
 const toEvent = (r: Row): DeviceEvent => ({
   id: r['id'], deviceId: r['device_id'], level: r['level'], code: r['code'], message: r['message'],
@@ -119,7 +120,7 @@ export class SupabaseBackend implements IotBackend {
   }
   async updateDevice(d: Device) {
     return toDevice(check(await this.sb.from('devices')
-      .update({ name: d.name, tags: d.tags, lat: d.lat, lng: d.lng, template_id: d.templateId })
+      .update({ name: d.name, tags: d.tags, lat: d.lat, lng: d.lng, template_id: d.templateId, ...(d.contacts !== undefined ? { contacts: d.contacts } : {}) })
       .eq('id', d.id).select().single()));
   }
   async deleteDevice(id: string) {

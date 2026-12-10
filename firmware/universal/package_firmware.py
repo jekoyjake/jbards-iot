@@ -8,14 +8,29 @@ Usage:  python package_firmware.py <build-dir>
 
 Separate parts (not the merged image) so re-installing keeps the board's saved WiFi and setup code.
 """
-import json, os, shutil, sys
+import hashlib, json, os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "jbards-iot", "public", "firmware")
 BOOT_APP0 = os.path.join(os.environ["LOCALAPPDATA"], "Arduino15", "packages", "esp32", "hardware", "esp32")
 SKETCH = "JBardsUniversal.ino"
-VERSION = "1.0.0"
+
+
+def firmware_version():
+    """JBU_VERSION from the sketch, e.g. "universal-1.1.0" -> "1.1.0"."""
+    src = open(os.path.join(HERE, "JBardsUniversal", SKETCH), encoding="utf-8").read()
+    m = re.search(r'#define JBU_VERSION "(?:universal-)?([^"]+)"', src)
+    return m.group(1) if m else "0.0.0"
+
+
+VERSION = firmware_version()
+
+
+def busted(rel):
+    """Path with a content hash, so browsers never install a stale cached copy."""
+    with open(os.path.join(OUT, rel), "rb") as f:
+        return f"{rel}?v={hashlib.sha256(f.read()).hexdigest()[:12]}"
 
 # folder -> (ESP Web Tools chipFamily, bootloader offset)
 CHIPS = {
@@ -51,10 +66,10 @@ def main(build):
         builds.append({
             "chipFamily": family,
             "parts": [
-                {"path": f"{folder}/bootloader.bin", "offset": boot_at},
-                {"path": f"{folder}/partitions.bin", "offset": 0x8000},
-                {"path": "boot_app0.bin", "offset": 0xE000},
-                {"path": f"{folder}/firmware.bin", "offset": 0x10000},
+                {"path": busted(f"{folder}/bootloader.bin"), "offset": boot_at},
+                {"path": busted(f"{folder}/partitions.bin"), "offset": 0x8000},
+                {"path": busted("boot_app0.bin"), "offset": 0xE000},
+                {"path": busted(f"{folder}/firmware.bin"), "offset": 0x10000},
             ],
         })
         print(f"{family:10} {os.path.getsize(app):>9,} bytes")

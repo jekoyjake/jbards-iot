@@ -110,6 +110,25 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
                 </div>
                 <div><button class="btn primary">Save changes</button></div>
               </form>
+              @if (contactNames().length || hasGsm()) {
+                <form class="card stack" (ngSubmit)="saveContacts(d)">
+                  <h3>Contacts</h3>
+                  <p class="text-sm muted">The phone numbers this board texts and calls. The project's Logic sends to the names; each device has its own numbers. The board gets changes within seconds, no restart.</p>
+                  @for (n of contactNames(); track n) {
+                    <div class="field">
+                      <label [for]="'ct-' + n">{{ n }}</label>
+                      <input [id]="'ct-' + n" class="input mono" type="tel" [name]="'ct-' + n" [(ngModel)]="numbers[n]" placeholder="+639171234567" maxlength="20" autocomplete="off" />
+                      @if (numbers[n] && !phoneOk(numbers[n])) { <span class="text-xs bad">Use the full number with the country code, like +639171234567</span> }
+                    </div>
+                  } @empty {
+                    <p class="text-sm muted">No contact names yet: add them in the project's Logic tab (Send SMS → + New contact).</p>
+                  }
+                  @if (contactNames().length) {
+                    @if (d.contacts === undefined) { <p class="text-xs bad">The database needs the contacts update (migration 0006) before numbers can be saved.</p> }
+                    <div><button class="btn primary" [disabled]="d.contacts === undefined">Save contacts</button></div>
+                  }
+                </form>
+              }
               <div class="card stack danger-zone">
                 <h3>Danger zone</h3>
                 <div class="row"><div class="grow"><strong>Reset board token</strong><p class="text-sm muted">Use this if you think the token leaked. Boards that use the project App Key pick up the new token by themselves.</p></div>
@@ -140,6 +159,9 @@ export class DeviceDetail {
   protected readonly tab = signal<Tab>('dashboard');
   protected readonly showToken = signal(false);
   protected edit = { name: '', tags: '', lat: null as number | null, lng: null as number | null };
+  protected numbers: Record<string, string> = {};
+  protected readonly contactNames = computed(() => this.template()?.io?.contacts ?? []);
+  protected readonly hasGsm = computed(() => (this.template()?.io?.modules ?? []).some((m) => m.type === 'gsm'));
 
   protected readonly device = computed(() => this.store.deviceMap().get(this.id()) ?? null);
   protected readonly template = computed(() => { const d = this.device(); return d ? this.store.templateMap().get(d.templateId) : undefined; });
@@ -149,7 +171,10 @@ export class DeviceDetail {
     effect(() => { if (this.setup()) this.tab.set('connect'); });
     effect(() => {
       const d = this.device();
-      if (d) this.edit = { name: d.name, tags: d.tags.join(', '), lat: d.lat ?? null, lng: d.lng ?? null };
+      if (d) {
+        this.edit = { name: d.name, tags: d.tags.join(', '), lat: d.lat ?? null, lng: d.lng ?? null };
+        this.numbers = { ...(d.contacts ?? {}) };
+      }
     });
   }
 
@@ -158,6 +183,17 @@ export class DeviceDetail {
   }
   protected save(d: Device) {
     this.store.updateDevice({ ...d, name: this.edit.name.trim(), tags: this.edit.tags.split(',').map((s) => s.trim()).filter(Boolean), lat: this.edit.lat, lng: this.edit.lng });
+  }
+  protected phoneOk(n: string) { return /^\+?\d{7,15}$/.test(n.replace(/[\s-]/g, '')); }
+  protected saveContacts(d: Device) {
+    const out: Record<string, string> = {};
+    for (const n of this.contactNames()) {
+      const num = (this.numbers[n] ?? '').replace(/[\s-]/g, '');
+      if (!num) continue;
+      if (!this.phoneOk(num)) { this.toast.error(`${n}: use the full number, like +639171234567`); return; }
+      out[n] = num;
+    }
+    this.store.updateDevice({ ...d, contacts: out });
   }
   protected rotate(d: Device) {
     if (confirm(`Reset the token for "${d.name}"? Boards using the App Key reconnect by themselves.`)) this.store.rotateToken(d.id);

@@ -106,7 +106,7 @@ export class DemoBackend implements IotBackend {
   }
 
   /* ---------- devices ---------- */
-  listDevices() { return this.delay(this.db.devices); }
+  listDevices() { return this.delay(this.db.devices.map((d) => ({ contacts: {}, ...d }))); }
   async createDevice(templateId: string, name: string, tags: string[]) {
     const tpl = this.db.templates.find((t) => t.id === templateId);
     const d: Device = {

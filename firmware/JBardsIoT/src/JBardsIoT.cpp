@@ -98,7 +98,16 @@ void JBardsIoT::setState(JBState s) {
 }
 
 void JBardsIoT::ensureWiFi() {
-  if (WiFi.status() == WL_CONNECTED) { _wifiDownSince = 0; return; }
+  if (WiFi.status() == WL_CONNECTED) {
+    _wifiDownSince = 0;
+#if defined(ESP32)
+    // WiFi power saving lets the radio doze between packets: with a request every second
+    // that shows up as read timeouts and refused connections. Keep the radio awake.
+    static bool awake = false;
+    if (!awake) { WiFi.setSleep(false); awake = true; }
+#endif
+    return;
+  }
   if (!_wifiDownSince) _wifiDownSince = millis();
   setState(JBState::ConnectingWiFi);
   if (millis() - _lastWiFiTry > 10000 && _ssid) {
@@ -174,6 +183,7 @@ bool JBardsIoT::sync() {
   _hasDirty = false;
   _lastPush = millis();
   _backoff = 0;
+  _fails = 0;
   _since = res["server_time"].as<String>();
   setState(JBState::Online);
   if (_onSyncReply) _onSyncReply(res.as<JsonObjectConst>());
@@ -226,6 +236,7 @@ bool JBardsIoT::connectDevice() {
   _token = res["token"].as<String>();
   _deviceName = res["name"].as<String>();
   _backoff = 0;
+  _fails = 0;
   if (_usePortal && !_portalOn && _token != _cfg.token) {     // remember it: no registration call on the next boot
     strlcpy(_cfg.token, _token.c_str(), sizeof(_cfg.token));
     saveConfig();
@@ -237,26 +248,46 @@ bool JBardsIoT::connectDevice() {
 /* POST to a JBards IoT API function. Returns the HTTP status; on 200 `res` holds the parsed JSON. */
 int JBardsIoT::post(const char* fn, const String& body, JsonDocument& res) {
 #if defined(ESP32)
-  WiFiClientSecure client;
-  if (_caCert) client.setCACert(_caCert); else client.setInsecure();
+  // One secure connection, kept open and reused (HTTP keep-alive): a TLS handshake every
+  // second is slow on an ESP32 and now and then fails ("connection refused").
+  static WiFiClientSecure client;
+  static bool tlsReady = false;
+  if (!tlsReady) {
+    if (_caCert) client.setCACert(_caCert); else client.setInsecure();
+    client.setHandshakeTimeout(15);
+    tlsReady = true;
+  }
+  static HTTPClient http;
 #else
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
-#endif
   HTTPClient http;
-  http.setTimeout(8000);
-  http.begin(client, _url + "/rest/v1/rpc/" + fn);
-  http.addHeader("Content-Type", "application/json");
-  if (_key.length()) {
-    http.addHeader("apikey", _key);
-    if (!_key.startsWith("sb_")) http.addHeader("Authorization", "Bearer " + _key);   // legacy JWT anon keys
+#endif
+  int code = 0;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    http.setReuse(true);
+    http.setTimeout(8000);
+#if defined(ESP32)
+    http.setConnectTimeout(8000);
+#endif
+    http.begin(client, _url + "/rest/v1/rpc/" + fn);
+    http.addHeader("Content-Type", "application/json");
+    if (_key.length()) {
+      http.addHeader("apikey", _key);
+      if (!_key.startsWith("sb_")) http.addHeader("Authorization", "Bearer " + _key);   // legacy JWT anon keys
+    }
+    code = http.POST(body);
+    if (code > 0) break;
+    // The connection broke (closed by the server, WiFi hiccup): drop it and try once more right away.
+    http.end();
+    client.stop();
+    if (attempt == 0) JB_LOG("%s: connection dropped (%s), retrying", fn, http.errorToString(code).c_str());
   }
-
-  int code = http.POST(body);
   if (code != 200) {
     _lastBody = code > 0 ? http.getString() : http.errorToString(code);
-    JB_LOG("%s failed: HTTP %d %s", fn, code, _lastBody.c_str());
+    JB_LOG("%s failed: HTTP %d %s (WiFi signal %d dBm)", fn, code, _lastBody.c_str(), (int)WiFi.RSSI());
     http.end();
+    if (code <= 0) client.stop();
     return code;
   }
   // getString() decodes chunked replies; getStream() would hand the chunk sizes to the JSON parser.
@@ -270,5 +301,7 @@ int JBardsIoT::post(const char* fn, const String& body, JsonDocument& res) {
 void JBardsIoT::fail(int code, uint32_t minBackoff) {
   _backoff = _backoff ? std::min<uint32_t>(_backoff * 2, 60000) : minBackoff;
   if (_backoff < minBackoff) _backoff = minBackoff;
-  setState(code == 401 || code == 403 ? JBState::Error : JBState::ConnectingWiFi);
+  if (code == 401 || code == 403) { setState(JBState::Error); return; }
+  // One failed sync is a hiccup, not an outage: only report offline after 3 in a row.
+  if (++_fails >= 3) setState(JBState::ConnectingWiFi);
 }

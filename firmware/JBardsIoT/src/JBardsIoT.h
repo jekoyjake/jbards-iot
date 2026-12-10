@@ -210,6 +210,7 @@ class JBardsIoT {
   JBState _state = JBState::Idle;
   uint32_t _syncInterval = JB_SYNC_INTERVAL_MS;
   uint32_t _lastSync = 0, _lastPush = 0, _backoff = 0, _lastWiFiTry = 0;
+  uint8_t _fails = 0;          // failed syncs in a row (offline only after 3)
   bool _hasDirty = false;
 
   // portal state

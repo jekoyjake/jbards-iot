@@ -111,6 +111,13 @@ import { Icon } from '../../shared/icon';
                 }
                 <button type="button" class="btn ghost sm icon" (click)="a.actions.splice(i, 1)" aria-label="Remove action"><jb-icon name="x" [size]="14" /></button>
               </div>
+              @if (act.type === 'set_pin') {
+                @let clash = logicRulesFor(act.deviceId, act.pin);
+                @if (clash.length) {
+                  <p class="hint warn"><jb-icon name="alert" [size]="13" />
+                    V{{ act.pin }} is already controlled by {{ clash.length === 1 ? 'the Logic rule' : 'the Logic rules' }} "{{ clash.join('", "') }}" on this board. Both will switch it and can undo each other: let only one of them control this output.</p>
+                }
+              }
             } @empty { <p class="hint">Add at least one action.</p> }
           </section>
         </div>
@@ -169,6 +176,12 @@ export class AutomationEditor implements OnInit {
   protected numericStreams(id: string) { return this.streams(id).filter((s) => ['int', 'double', 'bool'].includes(s.dataType)); }
   protected writableStreams(id: string) { return this.streams(id).filter((s) => s.writable); }
   protected streamOf(deviceId: string, pin: number) { return this.streams(deviceId).find((s) => s.pin === pin); }
+  /** Names of the enabled on-board Logic rules (template io.rules) that also drive this datastream. */
+  protected logicRulesFor(deviceId: string, pin: number): string[] {
+    const d = this.store.deviceMap().get(deviceId);
+    const rules = (d && this.store.templateMap().get(d.templateId)?.io?.rules) || [];
+    return rules.filter((r) => r.on && r.do.some((x) => x.type !== 'wait' && x.v === pin)).map((r) => r.name);
+  }
 
   /** On/off datastreams get "turns ON / turns OFF" instead of a number comparison. */
   protected boolCond(op: CompareOp, value: number): 'on' | 'off' | 'custom' {

@@ -7,12 +7,13 @@ import { Icon } from '../../shared/icon';
 import { DashboardGrid, findSlot } from '../widgets/dashboard-grid';
 import { ConnectPanel } from '../devices/connect-panel';
 import { HardwarePanel } from './hardware-panel';
+import { LogicPanel } from './logic-panel';
 
-type Tab = 'dashboard' | 'datastreams' | 'hardware' | 'connect' | 'info';
+type Tab = 'dashboard' | 'datastreams' | 'hardware' | 'logic' | 'connect' | 'info';
 
 @Component({
   selector: 'jb-template-editor',
-  imports: [FormsModule, RouterLink, Icon, DashboardGrid, ConnectPanel, HardwarePanel],
+  imports: [FormsModule, RouterLink, Icon, DashboardGrid, ConnectPanel, HardwarePanel, LogicPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)', '(window:beforeunload)': 'beforeUnload($event)' },
   templateUrl: './template-editor.html',

@@ -19,3 +19,4 @@
 
 .adv summary { cursor: pointer; display: flex; gap: 8px; align-items: center; color: var(--text-muted); font-weight: 600; }
 .adv[open] summary { color: var(--text); }
+.bad { color: var(--c-danger); }
