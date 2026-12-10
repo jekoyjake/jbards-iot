@@ -1,8 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { IOT_BACKEND, LiveChange } from '../backend/backend';
 import {
-  Automation, Device, DeviceEvent, Template, TelemetryPoint,
+  AgentRequest, Automation, Device, DeviceEvent, Template, TelemetryPoint,
 } from '../models';
+import { PlanInfo, PlanName, planProblem } from '../plans';
 import { ToastService } from './toast';
 
 /**
@@ -30,6 +31,12 @@ export class IotStore {
   readonly msgRate = signal(0);
   private msgCount = 0;
 
+  /** Free / Pro and this month's usage; null until loaded. */
+  readonly plan = signal<PlanInfo | null>(null);
+  /** Free plan limits apply (false while loading, and on servers without the plans update). */
+  readonly limited = computed(() => { const p = this.plan(); return !!p && p.ready && p.plan === 'free'; });
+  readonly isPro = computed(() => this.plan()?.plan === 'pro');
+
   readonly onlineCount = computed(() => this.devices().filter((d) => d.status === 'online').length);
   readonly unackedAlerts = computed(() => this.events().filter((e) => !e.acknowledged && e.level !== 'info').length);
   readonly templateMap = computed(() => new Map(this.templates().map((t) => [t.id, t])));
@@ -50,6 +57,7 @@ export class IotStore {
       this.unsub = this.api.subscribe((c) => this.onLive(c));
       setInterval(() => { this.msgRate.set(this.msgCount * 12); this.msgCount = 0; }, 5_000);
       this.loaded.set(true);
+      this.refreshPlan();
     } catch (e) {
       this.toast.error('Could not load workspace', (e as Error).message);
     }
@@ -57,6 +65,7 @@ export class IotStore {
 
   reset() {
     this.unsub?.();
+    this.plan.set(null);
     this.loaded.set(false);
     this.templates.set([]); this.devices.set([]); this.events.set([]); this.automations.set([]); this.state.set({});
   }
@@ -85,6 +94,29 @@ export class IotStore {
     }
   }
 
+  /* ---------- plan & AI agent ---------- */
+  async refreshPlan() {
+    try { this.plan.set(await this.api.getPlan()); } catch { /* keep the last known plan */ }
+  }
+  async setDemoPlan(plan: PlanName) {
+    await this.api.setDemoPlan?.(plan);
+    await this.refreshPlan();
+  }
+  /** One turn of the AI chat. Errors are thrown to the chat page, which shows them in the conversation. */
+  async agentChat(req: AgentRequest) {
+    const reply = await this.api.agentChat(req);
+    if (reply.messages.some((m) => m.role === 'tool' && !m.isError)) await this.reloadData();   // the AI may have changed things
+    this.refreshPlan();
+    return reply;
+  }
+  /** Re-reads projects, devices and automations (after changes made outside this page). */
+  async reloadData() {
+    try {
+      const [templates, devices, automations] = await Promise.all([this.api.listTemplates(), this.api.listDevices(), this.api.listAutomations()]);
+      this.templates.set(templates); this.devices.set(devices); this.automations.set(automations);
+    } catch { /* the next realtime update or page load will catch up */ }
+  }
+
   /* ---------- reads ---------- */
   value(deviceId: string, pin: number | undefined): string | undefined {
     return pin === undefined ? undefined : this.state()[deviceId]?.[pin];
@@ -100,6 +132,10 @@ export class IotStore {
   }
 
   async saveTemplate(t: Template) {
+    if (this.limited()) {
+      const why = planProblem('free', t, this.templateMap().get(t.id));
+      if (why) { this.toast.error('Needs Pro', why); return null; }
+    }
     const saved = await this.guard(() => this.api.saveTemplate(t), 'Project saved');
     if (saved) this.templates.update((l) => upsert(l, saved));
     return saved;

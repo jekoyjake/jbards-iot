@@ -31,12 +31,14 @@ import { CommandPalette } from './command-palette';
           @for (item of nav.slice(3); track item.path) {
             <a [routerLink]="item.path" routerLinkActive="active" (click)="navOpen.set(false)">
               <jb-icon [name]="item.icon" /> <span>{{ item.label }}</span>
+              @if (item.path === '/agent' && !store.isPro()) { <em class="pro">PRO</em> }
             </a>
           }
         </nav>
 
         <div class="sys card">
           <div class="row"><span class="eyebrow">System</span><span class="spacer"></span>
+            @if (store.plan(); as p) { <a class="badge plan" [class.pro]="p.plan === 'pro'" routerLink="/settings" fragment="plan" title="Your plan and usage">{{ p.plan === 'pro' ? 'Pro' : 'Free' }}</a> }
             <span class="badge" [class.success]="store.mode === 'supabase'" [class.info]="store.mode === 'demo'">{{ store.mode === 'demo' ? 'Demo' : 'Live' }}</span>
           </div>
           <div class="meter">
@@ -100,6 +102,7 @@ export class Shell {
     { path: '/events', label: 'Events & alerts', icon: 'bell' },
     { path: '/templates', label: 'Projects', icon: 'layers' },
     { path: '/automations', label: 'Automations', icon: 'workflow' },
+    { path: '/agent', label: 'AI agent', icon: 'sparkles' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
 
@@ -115,7 +118,7 @@ export class Shell {
     if (e.key === 'Escape') this.paletteOpen.set(false);
     // g-shortcuts: "g d" devices etc. kept minimal for discoverability
     if (e.altKey && !e.ctrlKey) {
-      const map: Record<string, string> = { '1': '/', '2': '/devices', '3': '/events', '4': '/templates', '5': '/automations', '6': '/settings' };
+      const map: Record<string, string> = { '1': '/', '2': '/devices', '3': '/events', '4': '/templates', '5': '/automations', '6': '/agent', '7': '/settings' };
       if (map[e.key]) { e.preventDefault(); this.router.navigateByUrl(map[e.key]); }
     }
   }

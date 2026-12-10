@@ -1,9 +1,10 @@
 import {
-  ApiToken, Automation, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
+  AgentReply, AgentRequest, ApiToken, Automation, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
   generateToken, newApiToken, newAppId, newAppKey, uid,
 } from '../models';
 import { IotBackend, LiveChange } from './backend';
 import { demoSeed } from './demo-seed';
+import { PlanName, planInfo } from '../plans';
 
 interface DemoDb {
   templates: Template[];
@@ -12,6 +13,7 @@ interface DemoDb {
   events: DeviceEvent[];
   state: Record<string, Record<number, string>>;
   apiTokens?: ApiToken[];
+  plan?: PlanName;
 }
 
 const DB_KEY = 'jb.demo.v1';
@@ -240,6 +242,13 @@ export class DemoBackend implements IotBackend {
   async deleteApiToken(id: string) {
     this.db.apiTokens = (this.db.apiTokens ?? []).filter((t) => t.id !== id);
     this.persist();
+  }
+
+  /* ---------- plans & AI agent (demo: switch plans freely; no AI server) ---------- */
+  async getPlan() { return this.delay(planInfo(this.db.plan ?? 'free')); }
+  async setDemoPlan(plan: PlanName) { this.db.plan = plan; this.persist(); }
+  async agentChat(_req: AgentRequest): Promise<AgentReply> {
+    throw new Error('The AI agent runs on your real server (Supabase + your DeepSeek key). Demo mode has no server, so it can\'t chat here.');
   }
 
   /* =================================================================

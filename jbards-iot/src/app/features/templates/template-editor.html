@@ -120,7 +120,8 @@
 
       @case ('datastreams') {
         <div class="card">
-          <div class="card-title"><div><h3>Virtual pins</h3><p class="text-sm muted">Datastreams are the channels between device and app (V0–V255).</p></div>
+          <div class="card-title"><div><h3>Virtual pins</h3><p class="text-sm muted">Datastreams are the channels between device and app (V0–V255).
+              @if (store.limited()) { <span class="plan-count" [class.full]="t.datastreams.length >= freeDs">{{ t.datastreams.length }} / {{ freeDs }} on the Free plan</span> }</p></div>
             <button class="btn primary sm" (click)="addDatastream()"><jb-icon name="plus" [size]="14" /> Add datastream</button></div>
           <div class="table-wrap">
             <table class="table ds">

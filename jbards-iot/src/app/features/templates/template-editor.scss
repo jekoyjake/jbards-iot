@@ -34,3 +34,5 @@
 .picker .dotc { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--surface-strong); }
 .picker .dotc.on { outline: 2px solid var(--text); outline-offset: 2px; }
 .danger-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-top: auto; padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+.plan-count { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font: 600 11px var(--font-mono); color: var(--text-muted); border: 1px solid var(--border); }
+.plan-count.full { color: var(--c-warning); border-color: color-mix(in srgb, var(--c-warning) 45%, var(--border)); }

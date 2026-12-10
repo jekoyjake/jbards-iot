@@ -294,3 +294,34 @@ export function generateToken(): string {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/* ---------- AI agent chat (Pro) ---------- */
+
+/** One message of the AI chat, in the shape the AI uses (kept in the browser). */
+export interface AgentMessage {
+  role: 'user' | 'assistant' | 'tool';
+  content: string | null;
+  tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+  /** App-only extras: which tool answered, and whether it failed. */
+  name?: string;
+  isError?: boolean;
+  error?: boolean;
+  /** Tokens and cost of the reply that ended with this message. */
+  usage?: { tokens: number; cost: number };
+}
+
+/** A tool call that waits for the user to press Confirm (anything that deletes). */
+export interface AgentPending { id: string; name: string; title: string; arguments: Record<string, unknown>; }
+
+export interface AgentRequest {
+  messages: AgentMessage[];
+  readOnly: boolean;
+  approve?: { id: string };
+  reject?: { id: string };
+}
+export interface AgentReply {
+  messages: AgentMessage[];
+  pending: AgentPending | null;
+  usage: { tokens: number; cost: number; today: number; limit: number };
+}

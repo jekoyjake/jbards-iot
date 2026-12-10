@@ -1,8 +1,9 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import {
-  ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
+  AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
 } from '../models';
 import { IotBackend, LiveChange, SupabaseSettings } from './backend';
+import { PLAN_LIMITS, PlanInfo, planInfo } from '../plans';
 
 /* ---------- row <-> model mappers (DB is snake_case) ---------- */
 type Row = Record<string, any>;
@@ -203,5 +204,32 @@ export class SupabaseBackend implements IotBackend {
   }
   async deleteApiToken(id: string) {
     check(await this.sb.from('api_tokens').delete().eq('id', id));
+  }
+
+  /* ---------- plans & AI agent ---------- */
+  async getPlan(): Promise<PlanInfo> {
+    const { data, error } = await this.sb.rpc('jb_my_plan');
+    if (error || !data) return planInfo('free', 0, 0, 0, false);   // database without migration 0009: nothing limited
+    const r = data as Row;
+    const plan = r['plan'] === 'pro' ? 'pro' : 'free';
+    return { ...planInfo(plan, Number(r['messages'] ?? 0), Number(r['ai_tokens'] ?? 0), Number(r['ai_cost'] ?? 0)), limits: {
+      datastreams: r['limits']?.['datastreams'] ?? null,
+      messages: Number(r['limits']?.['messages'] ?? PLAN_LIMITS[plan].messages),
+      aiTokens: Number(r['limits']?.['ai_tokens'] ?? PLAN_LIMITS[plan].aiTokens),
+    } };
+  }
+  async agentChat(req: AgentRequest): Promise<AgentReply> {
+    const { data, error } = await this.sb.functions.invoke('agent-chat', { body: req });
+    if (error) {
+      let msg = error.message;
+      const res = (error as { context?: Response }).context;
+      if (res && typeof res.json === 'function') {
+        const b = await res.json().catch(() => null);
+        if (b?.error) msg = b.error;
+        else if (res.status === 404) msg = 'The AI agent is not installed on the server yet. The owner must run: supabase functions deploy agent-chat';
+      }
+      throw new Error(msg);
+    }
+    return data as AgentReply;
   }
 }

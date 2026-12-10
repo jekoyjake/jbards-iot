@@ -12,16 +12,45 @@ import { IotStore } from '../../core/services/iot-store';
 import { ThemeService } from '../../core/services/theme';
 import { ToastService } from '../../core/services/toast';
 import { Icon } from '../../shared/icon';
+import { UsageBar } from '../../shared/usage-bar';
+import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
 
 @Component({
   selector: 'jb-settings',
-  imports: [FormsModule, RouterLink, Icon, DatePipe],
+  imports: [FormsModule, RouterLink, Icon, DatePipe, UsageBar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <div class="page-header"><div><div class="eyebrow">Workspace</div><h1>Settings</h1></div></div>
       <div class="grid grid-2">
         <div class="stack" style="gap:var(--sp-4)">
+        <div class="card hud stack" id="plan">
+          @let p = store.plan();
+          <div class="card-title"><h3><jb-icon name="zap" [size]="16" /> Plan &amp; usage</h3>
+            @if (p) { <span class="badge plan" [class.pro]="p.plan === 'pro'">{{ p.plan === 'pro' ? 'Pro' : 'Free' }}</span> }</div>
+          @if (!p) { <p class="text-sm muted">Loading…</p> }
+          @else if (!p.ready) { <p class="text-sm muted">The server doesn't have the plans update yet (database update 0009), so nothing is limited.</p> }
+          @else {
+            <jb-usage-bar label="Messages this month" [used]="p.messages" [limit]="p.limits.messages" unit="messages" [note]="'resets ' + (p.messagesResetAt | date: 'MMM d')" />
+            @if (p.plan === 'pro') {
+              <jb-usage-bar label="AI agent today" [used]="p.aiTokens" [limit]="p.limits.aiTokens" unit="tokens" [note]="'resets ' + (p.aiResetsAt | date: 'shortTime')" />
+            }
+            <p class="text-sm muted">A message is a value that changes: a board sending a reading, or a command to a board. If you go over, live values and controls keep working, but history stops being saved until next month.</p>
+            <table class="plans text-sm">
+              <tr><th></th><th>Free</th><th>Pro</th></tr>
+              <tr><td>Datastreams per project</td><td>{{ free.datastreams }}</td><td>Unlimited</td></tr>
+              <tr><td>Messages a month</td><td>{{ short(free.messages) }}</td><td>{{ short(pro.messages) }}</td></tr>
+              <tr><td>Motors &amp; robots, GSM / SMS, radios, custom modules</td><td>—</td><td><jb-icon name="check" [size]="14" /></td></tr>
+              <tr><td>AI agent chat</td><td>—</td><td>{{ short(pro.aiTokens) }} tokens a day</td></tr>
+            </table>
+            @if (p.plan === 'free') { <p class="text-sm">To upgrade to <b>Pro</b>, contact the JBards IoT team.</p> }
+          }
+          @if (store.mode === 'demo') {
+            <div class="row wrap"><span class="text-sm muted">Demo: try the app as</span>
+              <button class="btn sm" [class.primary]="p?.plan === 'free'" (click)="demoPlan('free')">Free</button>
+              <button class="btn sm" [class.primary]="p?.plan === 'pro'" (click)="demoPlan('pro')">Pro</button></div>
+          }
+        </div>
         @if (platform) {
           <div class="card hud stack">
             <div class="card-title"><h3><jb-icon name="key" [size]="16" /> Your App IDs &amp; keys</h3>
@@ -133,6 +162,11 @@ import { Icon } from '../../shared/icon';
     </div>`,
   styles: `
     .card-title h3 { display: flex; gap: 8px; align-items: center; }
+    .badge.plan.pro { color: #fbbf24; border-color: color-mix(in srgb, #fbbf24 45%, transparent); background: color-mix(in srgb, #fbbf24 12%, transparent); }
+    .plans { width: 100%; border-collapse: collapse; }
+    .plans th, .plans td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    .plans th { font: 600 11px var(--font-mono); letter-spacing: .08em; color: var(--text-muted); }
+    .plans td:not(:first-child), .plans th:not(:first-child) { text-align: center; white-space: nowrap; }
     .test { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); font-size: var(--fs-sm); background: rgba(248, 113, 113, .1); color: var(--c-danger); }
     .test.ok { background: rgba(52, 211, 153, .1); color: var(--c-success); }
     .keyrow { display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-3); border-radius: var(--r-md); background: var(--bg-elev); border: 1px solid var(--border); }
@@ -152,6 +186,11 @@ import { Icon } from '../../shared/icon';
   `,
 })
 export class Settings implements OnInit {
+  protected readonly free = PLAN_LIMITS.free;
+  protected readonly pro = PLAN_LIMITS.pro;
+  protected short(n: number) { return shortNumber(n); }
+  protected demoPlan(p: PlanName) { this.store.setDemoPlan(p); }
+
   protected readonly store = inject(IotStore);
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
@@ -167,7 +206,7 @@ export class Settings implements OnInit {
   protected tokenName = '';
   protected tokenReadOnly = false;
 
-  ngOnInit() { this.loadTokens(); }
+  ngOnInit() { this.loadTokens(); this.store.refreshPlan(); }
   private async loadTokens() {
     try { this.tokens.set(await this.api.listApiTokens()); this.tokensError.set(null); }
     catch (e) { this.tokensError.set(/api_tokens/.test((e as Error).message) ? 'The server needs database update 0007 first (supabase db push).' : (e as Error).message); }

@@ -16,6 +16,7 @@ export const routes: Routes = [
       { path: 'templates/:id', loadComponent: () => import('./features/templates/template-editor').then((m) => m.TemplateEditor), title: 'Project · JBards IoT' },
       { path: 'automations', loadComponent: () => import('./features/automations/automations').then((m) => m.Automations), title: 'Automations · JBards IoT' },
       { path: 'events', loadComponent: () => import('./features/events/events').then((m) => m.Events), title: 'Events · JBards IoT' },
+      { path: 'agent', loadComponent: () => import('./features/agent/agent-chat').then((m) => m.AgentChat), title: 'AI agent · JBards IoT' },
       { path: 'settings', loadComponent: () => import('./features/settings/settings').then((m) => m.Settings), title: 'Settings · JBards IoT' },
     ],
   },

@@ -1,5 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { PRO_MODULES } from '../../core/plans';
+import { IotStore } from '../../core/services/iot-store';
 import { Datastream, HARDWARE, IoConfig, IoMode, IoModule, IoPin, Template, WIDGET_CATALOG, WidgetType } from '../../core/models';
 import { IO_MODES, boardLayout, chipPins, ioMode, isDht, isSensor, pinCaps, pinsVerified } from '../../core/esp32-pins';
 import { ModuleDef, hex2, moduleColor, moduleDef, moduleGpios, moduleName, moduleSpec, nextModuleId } from '../../core/modules-catalog';
@@ -706,7 +708,9 @@ export class HardwarePanel {
     return '';
   }
   /** Why a module can't be added from the catalog ("" = it can). */
+  private readonly store = inject(IotStore);
   protected readonly pickerBlocked = (d: ModuleDef): string => {
+    if (this.store.limited() && PRO_MODULES.has(d.type)) return 'Pro plan: upgrade to add this module';
     const chip = this.chip(), mods = this.modules();
     if (d.bus === 'uart' && mods.filter((m) => moduleDef(m.type).bus === 'uart').length >= (chip.uarts ?? 1)) {
       return `No free serial port: ${this.template().hardware} has ${chip.uarts ?? 1}`;

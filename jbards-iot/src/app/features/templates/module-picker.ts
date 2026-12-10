@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { GROUP_COLOR, MODULES, MODULE_GROUPS, ModuleDef } from '../../core/modules-catalog';
+import { PRO_MODULES } from '../../core/plans';
 import { Icon } from '../../shared/icon';
 
 /** Catalog of modules to add, with search. `blocked` says why one can't be added ("" = it can). */
@@ -26,6 +27,7 @@ import { Icon } from '../../shared/icon';
               <button type="button" class="item" [style.--c]="g.color" [disabled]="!!why" (click)="pick.emit(d.type)" [title]="why || d.hint">
                 <span class="ic"><jb-icon [name]="d.icon" [size]="16" /></span>
                 <span class="txt"><b>{{ d.label }}</b><small>{{ why || d.hint }}</small></span>
+                @if (pro.has(d.type)) { <span class="pro mono">PRO</span> }
                 <span class="bus mono">{{ busLabel(d) }}</span>
               </button>
             }
@@ -53,6 +55,7 @@ import { Icon } from '../../shared/icon';
     .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .txt small { color: var(--text-faint); font-size: 11.5px; line-height: 1.3; }
     .item:disabled small { color: var(--c-warning); }
+    .pro { font-size: 9.5px; font-weight: 700; color: #fbbf24; border: 1px solid color-mix(in srgb, #fbbf24 50%, transparent); border-radius: 6px; padding: 1px 5px; flex: none; }
     .bus { font-size: 10px; color: var(--text-faint); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; flex: none; }
   `,
 })
@@ -62,6 +65,7 @@ export class ModulePicker {
   readonly pick = output<string>();
   readonly close = output<void>();
 
+  protected readonly pro = PRO_MODULES;
   protected readonly q = signal('');
   protected readonly groups = computed(() => {
     const words = this.q().toLowerCase().split(/\s+/).filter(Boolean);

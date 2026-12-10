@@ -3,6 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DataType, Datastream, HARDWARE, Template, WIDGET_CATALOG, Widget, WidgetType } from '../../core/models';
 import { IotStore } from '../../core/services/iot-store';
+import { ToastService } from '../../core/services/toast';
+import { PLAN_LIMITS } from '../../core/plans';
 import { Icon } from '../../shared/icon';
 import { DashboardGrid, findSlot } from '../widgets/dashboard-grid';
 import { ConnectPanel } from '../devices/connect-panel';
@@ -22,6 +24,8 @@ type Tab = 'dashboard' | 'datastreams' | 'hardware' | 'logic' | 'connect' | 'inf
 export class TemplateEditor {
   readonly id = input.required<string>();
   protected readonly store = inject(IotStore);
+  private readonly toast = inject(ToastService);
+  protected readonly freeDs = PLAN_LIMITS.free.datastreams!;
   private readonly router = inject(Router);
 
   protected readonly catalog = WIDGET_CATALOG;
@@ -135,6 +139,10 @@ export class TemplateEditor {
 
   /* ---------- datastreams ---------- */
   protected addDatastream() {
+    if (this.store.limited() && this.draft()!.datastreams.length >= this.freeDs) {
+      this.toast.error('Needs Pro', `The Free plan has up to ${this.freeDs} datastreams per project. Upgrade to Pro for unlimited datastreams.`);
+      return;
+    }
     this.mutate((t) => {
       const used = new Set(t.datastreams.map((d) => d.pin));
       let pin = 0; while (used.has(pin)) pin++;

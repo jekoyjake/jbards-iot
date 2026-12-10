@@ -1,7 +1,8 @@
 import { InjectionToken } from '@angular/core';
 import { SUPABASE_DEFAULTS } from '../config';
+import { PlanInfo, PlanName } from '../plans';
 import {
-  ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
+  AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
 } from '../models';
 
 /** Realtime change pushed from the backend to the store. */
@@ -60,6 +61,12 @@ export interface IotBackend {
   listApiTokens(): Promise<ApiToken[]>;
   createApiToken(name: string, readOnly: boolean): Promise<{ token: string; info: ApiToken }>;
   deleteApiToken(id: string): Promise<void>;
+
+  // plans & AI agent
+  getPlan(): Promise<PlanInfo>;
+  /** Demo mode only: try the app as Free or Pro. */
+  setDemoPlan?(plan: PlanName): Promise<void>;
+  agentChat(req: AgentRequest): Promise<AgentReply>;
 }
 
 export const IOT_BACKEND = new InjectionToken<IotBackend>('IOT_BACKEND');
