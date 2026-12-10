@@ -1,6 +1,6 @@
 import {
-  Automation, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
-  generateToken, newAppId, newAppKey, uid,
+  ApiToken, Automation, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
+  generateToken, newApiToken, newAppId, newAppKey, uid,
 } from '../models';
 import { IotBackend, LiveChange } from './backend';
 import { demoSeed } from './demo-seed';
@@ -11,6 +11,7 @@ interface DemoDb {
   automations: Automation[];
   events: DeviceEvent[];
   state: Record<string, Record<number, string>>;
+  apiTokens?: ApiToken[];
 }
 
 const DB_KEY = 'jb.demo.v1';
@@ -224,6 +225,20 @@ export class DemoBackend implements IotBackend {
   }
   async deleteAutomation(id: string) {
     this.db.automations = this.db.automations.filter((a) => a.id !== id);
+    this.persist();
+  }
+
+  /* ---------- API tokens (demo: listed only, no server to use them) ---------- */
+  async listApiTokens() { return this.delay(this.db.apiTokens ?? []); }
+  async createApiToken(name: string, readOnly: boolean) {
+    const t = await newApiToken();
+    const info: ApiToken = { id: uid(), name, prefix: t.prefix, readOnly, createdAt: new Date().toISOString(), lastUsedAt: null };
+    this.db.apiTokens = [...(this.db.apiTokens ?? []), info];
+    this.persist();
+    return this.delay({ token: t.token, info });
+  }
+  async deleteApiToken(id: string) {
+    this.db.apiTokens = (this.db.apiTokens ?? []).filter((t) => t.id !== id);
     this.persist();
   }
 

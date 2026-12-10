@@ -239,6 +239,25 @@ export interface Automation {
 
 export interface UserProfile { id: string; email: string; displayName: string; }
 
+/** A key that lets an AI agent (MCP) or a script act for the user. Only its hash is stored. */
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;          // first characters, to recognise it
+  readOnly: boolean;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+/** New API token: "jbt_" + 64 hex characters, and its SHA-256 (what the server stores). */
+export async function newApiToken(): Promise<{ token: string; hash: string; prefix: string }> {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const token = 'jbt_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return { token, hash: Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join(''), prefix: token.slice(0, 12) };
+}
+
 export const WIDGET_CATALOG: { type: WidgetType; label: string; icon: string; w: number; h: number; desc: string }[] = [
   { type: 'switch', label: 'Switch', icon: 'power', w: 3, h: 2, desc: 'On/off control for a 0/1 datastream' },
   { type: 'button', label: 'Push button', icon: 'tap', w: 3, h: 2, desc: 'Momentary press sends 1, release sends 0' },

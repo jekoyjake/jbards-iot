@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import {
-  Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newAppKey,
+  ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
 } from '../models';
 import { IotBackend, LiveChange, SupabaseSettings } from './backend';
 
@@ -32,6 +32,9 @@ const toEvent = (r: Row): DeviceEvent => ({
 const toAutomation = (r: Row): Automation => ({
   id: r['id'], name: r['name'], enabled: r['enabled'], trigger: r['trigger'], actions: r['actions'] ?? [],
   cooldownSec: r['cooldown_sec'], lastTriggeredAt: r['last_triggered_at'], createdAt: r['created_at'],
+});
+const toApiToken = (r: Row): ApiToken => ({
+  id: r['id'], name: r['name'], prefix: r['prefix'], readOnly: !!r['read_only'], createdAt: r['created_at'], lastUsedAt: r['last_used_at'],
 });
 const toProfile = (u: User): UserProfile => ({
   id: u.id, email: u.email ?? '', displayName: (u.user_metadata?.['display_name'] as string) || (u.email ?? '').split('@')[0],
@@ -186,5 +189,19 @@ export class SupabaseBackend implements IotBackend {
   }
   async deleteAutomation(id: string) {
     check(await this.sb.from('automations').delete().eq('id', id));
+  }
+
+  /* ---------- API tokens ---------- */
+  async listApiTokens() {
+    return check(await this.sb.from('api_tokens').select('id,name,prefix,read_only,created_at,last_used_at').order('created_at')).map(toApiToken);
+  }
+  async createApiToken(name: string, readOnly: boolean) {
+    const t = await newApiToken();
+    const row = check(await this.sb.from('api_tokens').insert({ name, token_hash: t.hash, prefix: t.prefix, read_only: readOnly })
+      .select('id,name,prefix,read_only,created_at,last_used_at').single());
+    return { token: t.token, info: toApiToken(row as unknown as Row) };
+  }
+  async deleteApiToken(id: string) {
+    check(await this.sb.from('api_tokens').delete().eq('id', id));
   }
 }

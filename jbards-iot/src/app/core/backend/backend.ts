@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { SUPABASE_DEFAULTS } from '../config';
 import {
-  Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
+  ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
 } from '../models';
 
 /** Realtime change pushed from the backend to the store. */
@@ -55,6 +55,11 @@ export interface IotBackend {
   listAutomations(): Promise<Automation[]>;
   saveAutomation(a: Automation): Promise<Automation>;
   deleteAutomation(id: string): Promise<void>;
+
+  // API tokens for AI agents (MCP). create returns the token once; it is never stored.
+  listApiTokens(): Promise<ApiToken[]>;
+  createApiToken(name: string, readOnly: boolean): Promise<{ token: string; info: ApiToken }>;
+  deleteApiToken(id: string): Promise<void>;
 }
 
 export const IOT_BACKEND = new InjectionToken<IotBackend>('IOT_BACKEND');

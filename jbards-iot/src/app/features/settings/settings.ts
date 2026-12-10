@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { createClient } from '@supabase/supabase-js';
-import { forceDemo, platformConfigured, readSupabaseSettings, writeSupabaseSettings } from '../../core/backend/backend';
+import { activeServer, forceDemo, IOT_BACKEND, platformConfigured, readSupabaseSettings, writeSupabaseSettings } from '../../core/backend/backend';
+import { ApiToken } from '../../core/models';
 import { SUPABASE_DEFAULTS } from '../../core/config';
 import { DemoBackend } from '../../core/backend/demo-backend';
 import { AuthService } from '../../core/services/auth';
@@ -13,12 +15,13 @@ import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'jb-settings',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <div class="page-header"><div><div class="eyebrow">Workspace</div><h1>Settings</h1></div></div>
       <div class="grid grid-2">
+        <div class="stack" style="gap:var(--sp-4)">
         @if (platform) {
           <div class="card hud stack">
             <div class="card-title"><h3><jb-icon name="key" [size]="16" /> Your App IDs &amp; keys</h3>
@@ -51,6 +54,51 @@ import { Icon } from '../../shared/icon';
           </div>
         </form>
         }
+
+        <div class="card hud stack" id="ai">
+          <div class="card-title"><h3><jb-icon name="sparkles" [size]="16" /> AI agents (MCP)</h3>
+            <span class="badge info">{{ tokens().length }} {{ tokens().length === 1 ? 'key' : 'keys' }}</span></div>
+          <p class="text-sm muted">Let an AI assistant (Claude, ChatGPT, Cursor…) read and change your projects, devices, datastreams, dashboards, board logic and automations. Give it the server address and an agent key.</p>
+          @if (store.mode === 'demo') { <div class="note"><jb-icon name="info" [size]="14" /> Demo mode: keys are only listed here. They work once the app is connected to a server.</div> }
+          <div class="field"><label>Server address</label>
+            <div class="row"><input class="input mono grow" readonly [value]="mcpUrl" aria-label="MCP server address" />
+              <button class="btn sm" (click)="copy(mcpUrl, 'Address')"><jb-icon name="copy" [size]="13" /> Copy</button></div></div>
+
+          @if (newToken(); as nt) {
+            <div class="newkey stack">
+              <strong><jb-icon name="check" [size]="14" /> Key "{{ nt.name }}" created. Copy it now; it is shown only once.</strong>
+              <div class="row"><input class="input mono grow" readonly [value]="nt.token" aria-label="New agent key" />
+                <button class="btn sm primary" (click)="copy(nt.token, 'Key')"><jb-icon name="copy" [size]="13" /> Copy key</button></div>
+              <div class="text-sm muted">Claude Code (terminal):</div>
+              <pre class="snippet">{{ claudeCmd(nt.token) }}</pre>
+              <button class="btn sm" (click)="copy(claudeCmd(nt.token), 'Command')"><jb-icon name="copy" [size]="13" /> Copy command</button>
+              <div class="text-sm muted">Cursor, VS Code, Windsurf and others (mcp.json):</div>
+              <pre class="snippet">{{ jsonCfg(nt.token) }}</pre>
+              <button class="btn sm" (click)="copy(jsonCfg(nt.token), 'Settings')"><jb-icon name="copy" [size]="13" /> Copy settings</button>
+              <div class="text-sm muted">Apps that only take an address (claude.ai or ChatGPT connectors): use the address with the key in it. Anyone who sees this address can use the key.</div>
+              <button class="btn sm" (click)="copy(mcpUrl + '?token=' + nt.token, 'Address with key')"><jb-icon name="copy" [size]="13" /> Copy address with key</button>
+              <div><button class="btn sm ghost" (click)="newToken.set(null)">Done</button></div>
+            </div>
+          }
+
+          <form class="row wrap" (ngSubmit)="createToken()">
+            <input class="input grow" name="tname" [(ngModel)]="tokenName" placeholder="Key name, e.g. Claude on my laptop" maxlength="60" aria-label="Key name" />
+            <label class="row ro"><input type="checkbox" name="ro" [(ngModel)]="tokenReadOnly" /> Read only</label>
+            <button class="btn primary" [disabled]="!tokenName.trim() || busy() || tokensError()"><jb-icon name="plus" [size]="14" /> New key</button>
+          </form>
+          @if (tokensError(); as e) { <div class="test"><jb-icon name="alert" [size]="16" /> {{ e }}</div> }
+          @for (t of tokens(); track t.id) {
+            <div class="keyrow">
+              <jb-icon name="key" [size]="16" />
+              <div class="grow"><strong class="truncate">{{ t.name }}</strong>
+                <div class="text-sm muted"><span class="mono">{{ t.prefix }}…</span> · {{ t.readOnly ? 'read only' : 'read and change' }} ·
+                  {{ t.lastUsedAt ? 'used ' + (t.lastUsedAt | date: 'MMM d, HH:mm') : 'never used' }}</div></div>
+              <button class="btn sm danger" (click)="deleteToken(t)" [attr.aria-label]="'Delete key ' + t.name"><jb-icon name="trash" [size]="13" /></button>
+            </div>
+          }
+          <p class="text-sm muted">The AI can do what you can: change projects, switch outputs, delete things. Use a read-only key if it only needs to look. Delete a key to cut its access at once.</p>
+        </div>
+        </div>
 
         <div class="stack" style="gap:var(--sp-4)">
           <div class="card stack">
@@ -94,14 +142,60 @@ import { Icon } from '../../shared/icon';
     .keyrow .btn { flex: none; }
     .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 700 var(--fs-lg) var(--font-display); background: var(--grad-brand); color: #04121a; }
     .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; align-items: center; }
+    .note { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); color: var(--c-info, var(--text-muted)); }
+    .newkey { padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--c-success); background: rgba(52, 211, 153, .06); gap: var(--sp-2); }
+    .newkey strong { display: flex; gap: 6px; align-items: center; color: var(--c-success); }
+    .snippet { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg-elev); border: 1px solid var(--border); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+    .ro { gap: 6px; font-size: var(--fs-sm); white-space: nowrap; }
+    .grow { flex: 1; min-width: 0; }
     .keys dd { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); }
   `,
 })
-export class Settings {
+export class Settings implements OnInit {
   protected readonly store = inject(IotStore);
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
   private readonly toast = inject(ToastService);
+  private readonly api = inject(IOT_BACKEND);
+
+  /* AI agents (MCP) */
+  protected readonly mcpUrl = activeServer().url.replace(/\/$/, '') + '/functions/v1/mcp';
+  protected readonly tokens = signal<ApiToken[]>([]);
+  protected readonly tokensError = signal<string | null>(null);
+  protected readonly newToken = signal<{ name: string; token: string } | null>(null);
+  protected readonly busy = signal(false);
+  protected tokenName = '';
+  protected tokenReadOnly = false;
+
+  ngOnInit() { this.loadTokens(); }
+  private async loadTokens() {
+    try { this.tokens.set(await this.api.listApiTokens()); this.tokensError.set(null); }
+    catch (e) { this.tokensError.set(/api_tokens/.test((e as Error).message) ? 'The server needs database update 0007 first (supabase db push).' : (e as Error).message); }
+  }
+  async createToken() {
+    const name = this.tokenName.trim();
+    if (!name) return;
+    this.busy.set(true);
+    try {
+      const { token, info } = await this.api.createApiToken(name, this.tokenReadOnly);
+      this.tokens.update((l) => [...l, info]);
+      this.newToken.set({ name, token });
+      this.tokenName = '';
+      this.tokenReadOnly = false;
+    } catch (e) { this.toast.error((e as Error).message); }
+    finally { this.busy.set(false); }
+  }
+  async deleteToken(t: ApiToken) {
+    if (!confirm(`Delete the key "${t.name}"? Agents using it lose access at once.`)) return;
+    try { await this.api.deleteApiToken(t.id); this.tokens.update((l) => l.filter((x) => x.id !== t.id)); this.toast.success('Key deleted'); }
+    catch (e) { this.toast.error((e as Error).message); }
+  }
+  protected claudeCmd(token: string) {
+    return `claude mcp add --transport http jbards ${this.mcpUrl} --header "Authorization: Bearer ${token}"`;
+  }
+  protected jsonCfg(token: string) {
+    return JSON.stringify({ mcpServers: { jbards: { url: this.mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
+  }
 
   /** Platform owner baked the server into the build: end users never see backend settings. */
   protected readonly platform = platformConfigured;
