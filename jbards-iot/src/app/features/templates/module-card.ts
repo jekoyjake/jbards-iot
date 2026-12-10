@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { CustomPoll, CustomProto, CustomStep, IoConfig, IoModule, Template } from '../../core/models';
-import { ModReading, hex2, moduleColor, moduleDef } from '../../core/modules-catalog';
+import { ModReading, SENSOR_DIRS, hex2, moduleColor, moduleDef, moduleSpec } from '../../core/modules-catalog';
 import { Icon } from '../../shared/icon';
 import { addDatastream } from './ds-util';
 
@@ -135,7 +135,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
               }
               @if (d.every !== undefined && d.every > 0) {
                 <label class="field"><span class="label">Read every <small class="faint">(seconds)</small></span>
-                  <input class="input mono" type="number" min="0.2" max="3600" step="any" [value]="m.every ?? d.every" (change)="set({ every: +$any($event.target).value || d.every })" aria-label="Seconds between readings" /></label>
+                  <input class="input mono" type="number" [attr.min]="d.type === 'hcsr04' ? 0.05 : 0.2" max="3600" step="any" [value]="m.every ?? d.every" (change)="set({ every: +$any($event.target).value || d.every })" aria-label="Seconds between readings" /></label>
               }
             </div>
           </div>
@@ -152,6 +152,31 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
                   </select></label>
               }
             </div>
+          </div>
+        }
+
+        <!-- Drive: avoid obstacles -->
+        @if (canAvoid()) {
+          <div class="sec"><h5>AVOID OBSTACLES <small class="faint">(one or more distance sensors)</small></h5>
+            @for (s of m.sens ?? []; track $index; let i = $index) {
+              <div class="row">
+                <select class="input grow" (change)="setSens(i, { v: +$any($event.target).value })" aria-label="Distance datastream">
+                  @for (x of numStreams(); track x.pin) { <option [value]="x.pin" [selected]="s.v === x.pin">V{{ x.pin }} · {{ x.name }}{{ x.unit ? ' (' + x.unit + ')' : '' }}</option> }
+                </select>
+                <span>points</span>
+                <select class="input" (change)="setSens(i, { dir: $any($event.target).value })" aria-label="Where it points">
+                  @for (o of dirs; track o.value) { <option [value]="o.value" [selected]="s.dir === o.value">{{ o.label }}</option> }
+                </select>
+                <button class="btn ghost sm icon" (click)="removeSens(i)" aria-label="Remove sensor"><jb-icon name="x" [size]="12" /></button>
+              </div>
+            }
+            <button class="btn ghost sm" (click)="addSens()" [disabled]="!numStreams().length"><jb-icon name="plus" [size]="13" /> Add a distance sensor</button>
+            @if (slowSensors().length) {
+              <p class="msg bad"><jb-icon name="alert" [size]="13" /> {{ slowNames() }} {{ slowSensors().length > 1 ? 'read' : 'reads' }} too slowly to steer by.
+                <button class="btn ghost sm" (click)="speedUp()">Read every 0.1 s</button></p>
+            }
+            <p class="help">Any distance reading works (HC-SR04, VL53L0X, IR…), in cm. Front sensors stop it and pick the side with more room; side sensors steer it away; a back sensor checks before reversing.
+              Turn it on with the "Avoid obstacles" datastream (a switch widget), a rule, or the Avoid obstacles block. The board decides by itself, about 20 times a second, even offline.</p>
           </div>
         }
 
@@ -374,7 +399,21 @@ export class ModuleCard {
   protected readonly frames = ['8N1', '8E1', '8O1', '8N2', '7E1', '7O1'];
   protected readonly eols = [{ value: '\r\n', label: 'CR LF (\\r\\n)' }, { value: '\r', label: 'CR (\\r)' }, { value: '\n', label: 'LF (\\n)' }, { value: '', label: 'None' }];
 
-  protected readonly def = computed(() => moduleDef(this.module().type));
+  protected readonly def = computed(() => moduleSpec(this.module()));
+  protected readonly dirs = SENSOR_DIRS;
+  /** Drive module: can it avoid obstacles (anything but a single motor)? */
+  protected readonly canAvoid = computed(() => this.module().type === 'drive' && (this.module().opt?.['layout'] ?? 'diff2') !== 'single');
+  protected readonly numStreams = computed(() => this.template().datastreams.filter((d) => d.dataType === 'int' || d.dataType === 'double'));
+  /** Distance sensors that read too slowly to steer by. */
+  protected readonly slowSensors = computed(() => {
+    const io = this.io(), out: { id: string; name: string; every: number }[] = [];
+    for (const s of this.module().sens ?? []) {
+      const src = (io.modules ?? []).find((x) => Object.values(x.out ?? {}).includes(s.v));
+      const every = src ? src.every ?? moduleDef(src.type).every ?? 5 : 0;
+      if (src && every > 0.2 && !out.some((o) => o.id === src.id)) out.push({ id: src.id, name: src.name?.trim() || moduleDef(src.type).short, every });
+    }
+    return out;
+  });
   protected readonly color = computed(() => moduleColor(this.module()));
   protected readonly io = computed<IoConfig>(() => this.template().io ?? {});
   protected readonly proto = computed<CustomProto>(() => this.module().proto ?? 'line');
@@ -432,7 +471,37 @@ export class ModuleCard {
     this.change((m) => {
       m.opt ??= {};
       m.opt[key] = numeric && typeof value === 'string' ? +value : (typeof value === 'number' && Number.isNaN(value) ? 0 : value);
+      if (moduleDef(m.type).dyn) {   // pins of another driver / wheel layout: drop the ones that no longer exist
+        const keep = new Set((moduleSpec(m).pins ?? []).map((p) => p.key));
+        for (const k of Object.keys(m.pins ?? {})) if (!keep.has(k)) delete m.pins![k];
+        const ins = new Set((moduleSpec(m).inputs ?? []).map((p) => p.key));
+        for (const k of Object.keys(m.in ?? {})) if (!ins.has(k)) delete m.in![k];
+      }
     });
+  }
+
+  /* ---------- drive: distance sensors ---------- */
+  protected addSens() {
+    this.change((m, t) => {
+      const used = new Set((m.sens ?? []).map((s) => s.v));
+      const dist = (t.io?.modules ?? []).flatMap((x) => Object.values(x.out ?? {})).filter((v) => {
+        const d = t.datastreams.find((s) => s.pin === v);
+        return d && (d.unit === 'cm' || d.unit === 'mm' || /dist/i.test(d.name));
+      });
+      const v = dist.find((x) => !used.has(x)) ?? this.numStreams().find((x) => !used.has(x.pin))?.pin ?? this.numStreams()[0].pin;
+      const taken = new Set((m.sens ?? []).map((s) => s.dir));
+      const dir = (['f', 'l', 'r', 'fl', 'fr', 'b'] as const).find((d) => !taken.has(d)) ?? 'f';
+      (m.sens ??= []).push({ v, dir });
+      m.in ??= {};
+      if (m.in['mode'] === undefined) m.in['mode'] = addDatastream(t, 'Avoid obstacles', { dataType: 'bool', min: 0, max: 1, writable: true });
+    });
+  }
+  protected setSens(i: number, patch: Partial<{ v: number; dir: 'f' | 'fl' | 'fr' | 'l' | 'r' | 'b' }>) { this.change((m) => Object.assign(m.sens![i], patch)); }
+  protected removeSens(i: number) { this.change((m) => { m.sens!.splice(i, 1); if (!m.sens!.length) delete m.sens; }); }
+  protected readonly slowNames = computed(() => this.slowSensors().map((s) => `${s.name} (every ${s.every} s)`).join(', '));
+  protected speedUp() {
+    const ids = new Set(this.slowSensors().map((s) => s.id));
+    this.change((_m, t) => { for (const x of t.io?.modules ?? []) if (ids.has(x.id)) x.every = 0.1; });
   }
   private newDs(t: Template, r: ModReading, writable = false) {
     return addDatastream(t, r.label, { dataType: r.dataType ?? 'double', min: r.min, max: r.max, unit: r.unit, decimals: r.decimals, writable });

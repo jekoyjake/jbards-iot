@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnDestroy, signal } from '@angular/core';
 import { Datastream, Device, Template, Widget } from '../../core/models';
 import { IotStore } from '../../core/services/iot-store';
 import { Gauge, Sparkline } from '../../shared/charts';
@@ -94,6 +94,18 @@ import { ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
         @case ('terminal') {
           <jb-terminal-widget class="fill" [device]="device()" [pin]="widget().pin ?? 0" [preview]="preview()" />
         }
+        @case ('joystick') {
+          <div class="joy-wrap">
+            <div #pad class="joy" [class.active]="joyOn()" tabindex="0" role="application"
+                 [attr.aria-label]="widget().title + ': drag to drive, or use the arrow keys'"
+                 (pointerdown)="joyStart($event, pad)" (pointermove)="joyMove($event, pad)" (pointerup)="joyEnd()" (pointercancel)="joyEnd()"
+                 (keydown)="joyKey($event, true)" (keyup)="joyKey($event, false)" (blur)="joyEnd()">
+              <i class="cross"></i>
+              <div class="knob" [style.transform]="'translate(' + joy().x * 0.89 + '%,' + -joy().y * 0.89 + '%)'"></div>
+            </div>
+            <div class="mono text-xs faint">X {{ joy().x }} · Y {{ joy().y }}</div>
+          </div>
+        }
         @case ('map') {
           <jb-map-widget class="fill" [device]="device()" [pin]="widget().pin" />
         }
@@ -101,7 +113,7 @@ import { ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
     </div>`,
   styleUrl: './widget.scss',
 })
-export class WidgetView {
+export class WidgetView implements OnDestroy {
   readonly widget = input.required<Widget>();
   readonly device = input.required<Device | null>();
   readonly template = input.required<Template>();
@@ -169,6 +181,55 @@ export class WidgetView {
   }
 
   protected toggle() { this.write(this.on() ? '0' : '1'); }
+
+  /* ---------- joystick: X / Y from −100 to 100, sent about 6 times a second while it moves ---------- */
+  protected readonly joy = signal({ x: 0, y: 0 });
+  protected readonly joyOn = signal(false);
+  private joyTimer?: ReturnType<typeof setTimeout>;
+  private joySent = { x: 0, y: 0 };
+  private joyKeys = { x: 0, y: 0 };
+  protected joyStart(e: PointerEvent, pad: HTMLElement) {
+    if (this.preview()) return;
+    pad.setPointerCapture(e.pointerId);
+    this.joyOn.set(true);
+    this.joyMove(e, pad);
+  }
+  protected joyMove(e: PointerEvent, pad: HTMLElement) {
+    if (!this.joyOn()) return;
+    const r = pad.getBoundingClientRect();
+    let x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    const snap = (v: number) => Math.round(v * 20) * 5;   // steps of 5: fewer writes
+    this.joy.set({ x: snap(x), y: snap(y) });
+    if (!this.joyTimer) this.joyTimer = setTimeout(() => { this.joyTimer = undefined; this.joySend(); }, 160);
+  }
+  protected joyEnd() {
+    if (!this.joyOn() && !this.joy().x && !this.joy().y) return;
+    this.joyOn.set(false);
+    this.joyKeys = { x: 0, y: 0 };
+    this.joy.set({ x: 0, y: 0 });
+    clearTimeout(this.joyTimer);
+    this.joyTimer = undefined;
+    this.joySend();
+  }
+  protected joyKey(e: KeyboardEvent, down: boolean) {
+    const axis = ({ ArrowLeft: ['x', -70], ArrowRight: ['x', 70], ArrowUp: ['y', 70], ArrowDown: ['y', -70] } as Record<string, ['x' | 'y', number]>)[e.key];
+    if (!axis || this.preview()) return;
+    e.preventDefault();
+    this.joyKeys[axis[0]] = down ? axis[1] : 0;
+    this.joy.set({ ...this.joyKeys });
+    this.joySend();
+  }
+  private joySend() {
+    const d = this.device(), [px, py] = this.widget().pins ?? [];
+    const { x, y } = this.joy();
+    if (this.preview() || !d) return;
+    if (x !== this.joySent.x && px !== undefined && px >= 0) this.store.writePin(d.id, px, String(x));
+    if (y !== this.joySent.y && py !== undefined && py >= 0) this.store.writePin(d.id, py, String(y));
+    this.joySent = { x, y };
+  }
+  ngOnDestroy() { if (this.joyOn()) this.joyEnd(); }
 
   protected write(v: string) {
     const d = this.device(), pin = this.widget().pin;

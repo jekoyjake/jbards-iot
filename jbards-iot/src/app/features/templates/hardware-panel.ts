@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { Datastream, HARDWARE, IoConfig, IoMode, IoModule, IoPin, Template, WIDGET_CATALOG, WidgetType } from '../../core/models';
 import { IO_MODES, boardLayout, chipPins, ioMode, isDht, isSensor, pinCaps, pinsVerified } from '../../core/esp32-pins';
-import { ModuleDef, hex2, moduleColor, moduleDef, moduleGpios, moduleName, nextModuleId } from '../../core/modules-catalog';
+import { ModuleDef, hex2, moduleColor, moduleDef, moduleGpios, moduleName, moduleSpec, nextModuleId } from '../../core/modules-catalog';
 import { Icon } from '../../shared/icon';
 import { findSlot } from '../widgets/dashboard-grid';
 import { BoardView, PinUse } from './board-view';
@@ -532,7 +532,7 @@ export class HardwarePanel {
     const chip = this.chip(), io = this.io(), mods = this.modules(), t = this.template();
     const uartMods = mods.filter((m) => moduleDef(m.type).bus === 'uart');
     return mods.map((m) => {
-      const d = moduleDef(m.type), out: string[] = [];
+      const d = moduleSpec(m), out: string[] = [];
       if (d.type === '?') return [`"${m.type}" isn't known by this app version`];
       const own: number[] = [];
       for (const p of d.pins ?? []) {
@@ -557,6 +557,11 @@ export class HardwarePanel {
         if (a && mods.some((o) => o !== m && moduleDef(o.type).bus === 'i2c' && (o.addr ?? moduleDef(o.type).addrs?.[0] ?? 0) === a)) out.push(`Another module uses address ${hex2(a)}: change one`);
       }
       if (d.type === 'espnow' && mods.filter((o) => o.type === 'espnow').length > 1) out.push('Only one ESP-NOW link per board');
+      if (d.type === 'drive') {
+        const pwm = this.pwmPins(), max = /^ESP32$/.test(t.hardware) ? 16 : /S2|S3/.test(t.hardware) ? 8 : 6;
+        if (pwm > max) out.push(`${pwm} speed (PWM) pins, but ${t.hardware} has ${max} PWM channels: use fewer dimmer/servo pins or a DIR + PWM driver`);
+        for (const s of m.sens ?? []) if (!t.datastreams.some((x) => x.pin === s.v)) out.push(`Avoid obstacles: V${s.v} isn't a datastream`);
+      }
       if (d.custom && !(m.polls ?? []).length && !(m.listens ?? []).length && m.con === undefined && !(t.io?.rules ?? []).some((r) => r.do.some((a) => a.m === m.id))) {
         out.push('Does nothing yet: add a reading, a message, a console, or a Logic block that sends to it');
       }
@@ -606,7 +611,7 @@ export class HardwarePanel {
     const out: { title: string; color: string; lines: string[] }[] = [];
     const at = (g: number | undefined) => g === undefined || g < 0 ? '?' : `GPIO ${g}${this.boardLabel(g) && this.boardLabel(g) !== String(g) ? ` (${this.boardLabel(g)})` : ''}`;
     for (const m of this.modules()) {
-      const d = moduleDef(m.type);
+      const d = moduleSpec(m);
       const lines: string[] = [];
       if (d.bus === 'i2c') lines.push(`SDA → ${at(io.i2c?.sda)}, SCL → ${at(io.i2c?.scl)}${m.addr ? ` · address ${hex2(m.addr)}` : ''}`);
       if (d.bus === 'spi') lines.push(`SCK → ${at(io.spi?.sck)}, MISO → ${at(io.spi?.miso)}, MOSI → ${at(io.spi?.mosi)}`);
@@ -798,6 +803,7 @@ export class HardwarePanel {
       io.modules ??= [];
       const m: IoModule = { id: nextModuleId(io.modules), type };
       id = m.id;
+      const spec = moduleSpec(m);
       if (d.addrs?.length) m.addr = d.addrs[0];
       if (d.custom && d.bus === 'i2c') m.addr = 0x40;
       if (d.bus === 'uart') m.baud = d.baud ?? 9600;
@@ -810,7 +816,7 @@ export class HardwarePanel {
       if (pin !== null && !onBus) this.freeGpio(io, t, pin);
 
       // Buses: the chip's usual pins when free (the clicked pin becomes SDA / SCK for a module with no own pins).
-      const clickedForBus = pin !== null && !onBus && !(d.pins ?? []).length;
+      const clickedForBus = pin !== null && !onBus && !(spec.pins ?? []).length;
       if (d.bus === 'i2c' && !io.i2c) {
         const a = this.freeGpioFor(io, true, [clickedForBus && pin !== chip.i2c?.scl ? pin : undefined, chip.i2c?.sda]);
         if (a !== undefined) {
@@ -834,32 +840,67 @@ export class HardwarePanel {
       // Own pins: the clicked pin takes the first role it suits; the rest are picked.
       io.modules.push(m);
       m.pins = {};
-      const roles = d.pins ?? [];
+      const roles = spec.pins ?? [];
       const first = pin === null || onBus ? undefined : roles.find((r) => !r.drives || !chip.inputOnly.includes(pin));
       if (first && pin !== null) m.pins[first.key] = pin;
-      for (const r of roles) {
-        if (m.pins[r.key] !== undefined || r.optional) continue;
-        const prefer = r.key === 'rx' ? [chip.uart?.rx] : r.key === 'tx' ? [chip.uart?.tx] : r.key === 'cs' ? [chip.spi?.cs] : [];
-        const g = this.freeGpioFor(io, !!r.drives, prefer);
-        if (g !== undefined) m.pins[r.key] = g;
-      }
-      if (!Object.keys(m.pins).length) delete m.pins;
+      this.fillPins(io, m);
 
-      for (const r of d.readings ?? []) {
+      for (const r of spec.readings ?? []) {
         if (!r.auto) continue;
         (m.out ??= {})[r.key] = addDatastream(t, r.label, { dataType: r.dataType ?? 'double', min: r.min, max: r.max, unit: r.unit, decimals: r.decimals });
+      }
+      for (const r of spec.inputs ?? []) {
+        if (!r.auto) continue;
+        (m.in ??= {})[r.key] = addDatastream(t, r.label.split(' (')[0], { dataType: r.dataType ?? 'double', min: r.min, max: r.max, unit: r.unit, decimals: r.decimals, writable: true });
       }
     });
     this.justAdded.set(id);
     if (pin !== null) this.selected.set(pin);
   }
 
-  protected editModule(mi: number, fn: (m: IoModule, t: Template) => void) { this.change((io, t) => fn(io.modules![mi], t)); }
+  /** Speed (PWM) pins in use: dimmer and servo pins, plus motor driver speed pins. */
+  private pwmPins() {
+    let n = this.pins().filter((p) => p.mode === 'pwm' || p.mode === 'servo').length;
+    for (const m of this.modules()) {
+      if (m.type !== 'drive') continue;
+      const style = String(m.opt?.['driver'] ?? 'l298n');
+      for (const k of Object.keys(m.pins ?? {})) {
+        if (k.endsWith('e') || (['drv8833', 'l9110s', 'mx1508', 'bts7960'].includes(style) && /[12]$/.test(k))) n++;
+      }
+    }
+    return n;
+  }
+  /** Picks free GPIOs for the module's required pins that aren't set yet. */
+  private fillPins(io: IoConfig, m: IoModule) {
+    const chip = this.chip();
+    m.pins ??= {};
+    for (const r of moduleSpec(m).pins ?? []) {
+      if (m.pins[r.key] !== undefined || r.optional) continue;
+      const prefer = r.key === 'rx' ? [chip.uart?.rx] : r.key === 'tx' ? [chip.uart?.tx] : r.key === 'cs' ? [chip.spi?.cs] : [];
+      const g = this.freeGpioFor(io, !!r.drives, prefer);
+      if (g !== undefined) m.pins[r.key] = g;
+    }
+    if (!Object.keys(m.pins).length) delete m.pins;
+  }
+  protected editModule(mi: number, fn: (m: IoModule, t: Template) => void) {
+    this.change((io, t) => {
+      const m = io.modules![mi];
+      const before = JSON.stringify(moduleSpec(m).pins?.map((p) => p.key));
+      fn(m, t);
+      if (JSON.stringify(moduleSpec(m).pins?.map((p) => p.key)) !== before) {   // another driver / wheel layout
+        this.fillPins(io, m);
+        for (const r of moduleSpec(m).inputs ?? []) {
+          if (!r.auto || m.in?.[r.key] !== undefined) continue;
+          (m.in ??= {})[r.key] = addDatastream(t, r.label.split(' (')[0], { dataType: r.dataType ?? 'double', min: r.min, max: r.max, decimals: r.decimals, writable: true });
+        }
+      }
+    });
+  }
   protected removeModule(mi: number) { this.change((io, t) => this.dropModule(io, t, io.modules![mi])); }
   /** Removes a module and the datastreams it made that nothing else uses. */
   private dropModule(io: IoConfig, t: Template, m: IoModule) {
     io.modules = (io.modules ?? []).filter((x) => x !== m);
-    const d = moduleDef(m.type);
+    const d = moduleSpec(m);
     const bases = [...(d.readings ?? []), ...(d.inputs ?? [])].map((r) => r.label).concat('Console', 'Reading', 'Message');
     const vs = [...Object.values(m.out ?? {}), ...Object.values(m.in ?? {}), m.con, ...(m.polls ?? []).map((p) => p.v), ...(m.listens ?? []).map((l) => l.v)];
     for (const v of vs) dropDsIfUnused(t, v, bases);

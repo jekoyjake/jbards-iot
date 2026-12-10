@@ -79,7 +79,12 @@ export class TemplateEditor {
     const pin = this.suggestPin(type, t.datastreams);
     const { x, y } = findSlot(t.widgets, spec.w, spec.h);
     const w: Widget = { id: crypto.randomUUID(), type, title: t.datastreams.find((d) => d.pin === pin)?.name ?? spec.label, x, y, w: spec.w, h: spec.h };
-    if (type === 'chart') w.pins = pin !== undefined ? [pin] : []; else w.pin = pin;
+    if (type === 'chart') w.pins = pin !== undefined ? [pin] : [];
+    else if (type === 'joystick') {
+      const find = (re: RegExp) => t.datastreams.find((d) => d.writable && re.test(d.name))?.pin;
+      w.pins = [find(/^(turn|sideways)/i) ?? -1, find(/^(forward|speed)/i) ?? -1];
+      w.title = 'Drive';
+    } else w.pin = pin;
     this.mutate((d) => d.widgets.push(w));
     this.selectedId.set(w.id);
   }
@@ -106,6 +111,14 @@ export class TemplateEditor {
   }
   protected setLabels(v: string) {
     this.setOption('labels', v.split(',').map((s) => s.trim()).filter(Boolean));
+  }
+  protected setJoyPin(i: 0 | 1, v: string) {
+    const w = this.selected();
+    if (!w) return;
+    const pins = [...(w.pins ?? [-1, -1])];
+    while (pins.length < 2) pins.push(-1);
+    pins[i] = v === '' ? -1 : +v;
+    this.updateWidget({ pins });
   }
   protected toggleChartPin(pin: number, on: boolean) {
     const w = this.selected();

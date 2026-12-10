@@ -8,6 +8,7 @@
 #include "JBUSensors.h"
 #include "JBUSerial.h"
 #include "JBURadio.h"
+#include "JBUMotors.h"
 
 Module* makeModule(const char* t) {
   if (!strcmp(t, "lcd")) return new LcdModule();
@@ -44,6 +45,7 @@ Module* makeModule(const char* t) {
   if (!strcmp(t, "espnow")) return new EspNowModule();
   if (!strcmp(t, "lora")) return new LoraModule();
   if (!strcmp(t, "nrf24")) return new Nrf24Module();
+  if (!strcmp(t, "drive")) return new DriveModule();
   if (!strcmp(t, "custom_uart")) return new CustomUartModule();
   if (!strcmp(t, "custom_i2c")) return new CustomI2cModule();
   if (!strcmp(t, "custom_spi")) return new CustomSpiModule();

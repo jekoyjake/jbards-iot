@@ -3,7 +3,7 @@ import {
   BoardRule, CompareOp, Datastream, IoConfig, IoPin, RuleAction, RuleActionType, RuleCondition, RuleTrigger, RuleTriggerType, Template,
 } from '../../core/models';
 import { ioMode } from '../../core/esp32-pins';
-import { ModCommand, displayCols, displayLines, moduleDef, moduleName } from '../../core/modules-catalog';
+import { ModCommand, displayCols, displayLines, moduleDef, moduleName, moduleSpec } from '../../core/modules-catalog';
 import { Icon } from '../../shared/icon';
 
 type Group = 'when' | 'if' | 'then';
@@ -439,7 +439,7 @@ export class LogicPanel {
   private readonly palette = computed<PaletteItem[]>(() => {
     const out = PALETTE.filter((p) => p.kind !== 'msg' || this.talkers().length);
     for (const m of this.modules()) {
-      const d = moduleDef(m.type);
+      const d = moduleSpec(m);
       for (const c of d.commands ?? []) out.push({ group: 'then', kind: 'cmd', m: m.id, cmd: c.cmd, label: c.label, icon: d.icon, hint: c.hint ?? `${moduleName(m)}: ${c.label}` });
     }
     return out;
@@ -491,10 +491,10 @@ export class LogicPanel {
   protected paletteOf(g: Group) { return this.palette().filter((p) => p.group === g); }
   protected modById(id: string | undefined) { return this.modules().find((m) => m.id === id); }
   protected modName(id: string) { const m = this.modById(id); return m ? moduleName(m) : id; }
-  protected firstCmd(id: string) { const m = this.modById(id); return m ? moduleDef(m.type).commands?.[0]?.cmd : undefined; }
+  protected firstCmd(id: string) { const m = this.modById(id); return m ? moduleSpec(m).commands?.[0]?.cmd : undefined; }
   protected cmdOf(a: RuleAction): ModCommand | undefined {
     const m = this.modById(a.m);
-    return m ? moduleDef(m.type).commands?.find((c) => c.cmd === a.cmd) : undefined;
+    return m ? moduleSpec(m).commands?.find((c) => c.cmd === a.cmd) : undefined;
   }
   protected linesOf(id: string | undefined) { const m = this.modById(id); return Array.from({ length: m ? displayLines(m) : 1 }, (_, i) => i + 1); }
   protected colsOf(id: string | undefined) { const m = this.modById(id); return m ? displayCols(m) : 16; }
@@ -748,7 +748,8 @@ export class LogicPanel {
   private makeAction(item: PaletteItem): RuleAction {
     const out = this.pins().find((p) => ioMode(p.mode).output)?.v ?? this.targets()[0]?.pin;
     if (item.kind === 'cmd') {
-      const c = moduleDef(this.modById(item.m)?.type ?? '').commands?.find((x) => x.cmd === item.cmd);
+      const mm = this.modById(item.m);
+      const c = mm ? moduleSpec(mm).commands?.find((x) => x.cmd === item.cmd) : undefined;
       const a: RuleAction = { type: 'cmd', m: item.m, cmd: item.cmd };
       if (c?.arg === 'x') a.x = Number(c.def ?? 0);
       if (c?.arg === 'color') a.text = String(c.def ?? '#ff8800');

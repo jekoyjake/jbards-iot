@@ -62,6 +62,15 @@
                       }
                     }
                   </div>
+                } @else if (w.type === 'joystick') {
+                  @for (axis of [0, 1]; track axis) {
+                    <div class="field"><label [for]="'jy' + axis">{{ axis === 0 ? 'Left / right (X)' : 'Forward / back (Y)' }}</label>
+                      <select [id]="'jy' + axis" class="input" (change)="setJoyPin($any(axis), $any($event.target).value)">
+                        <option value="">— none —</option>
+                        @for (d of t.datastreams; track d.pin) { @if (d.dataType === 'int' || d.dataType === 'double') { <option [value]="d.pin" [selected]="d.pin === w.pins?.[axis]">V{{ d.pin }} · {{ d.name }}</option> } }
+                      </select></div>
+                  }
+                  <span class="hint">Mecanum: set X to Sideways, and add a second joystick (or a slider) for Turn.</span>
                 } @else {
                   <div class="field"><label for="wp">Datastream</label>
                     <select id="wp" class="input" [value]="w.pin ?? ''" (change)="updateWidget({ pin: num($any($event.target).value) })">

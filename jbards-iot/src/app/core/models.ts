@@ -20,14 +20,14 @@ export interface Datastream {
 
 export type WidgetType =
   | 'switch' | 'button' | 'slider' | 'gauge' | 'value'
-  | 'led' | 'chart' | 'terminal' | 'map' | 'color' | 'segmented' | 'label';
+  | 'led' | 'chart' | 'terminal' | 'map' | 'color' | 'segmented' | 'label' | 'joystick';
 
 export interface Widget {
   id: string;
   type: WidgetType;
   title: string;
   pin?: number;          // bound datastream
-  pins?: number[];       // multi-series charts
+  pins?: number[];       // multi-series charts · joystick: [X, Y]
   x: number; y: number; w: number; h: number;   // 12-column grid units
   options?: Record<string, unknown>;
 }
@@ -114,6 +114,8 @@ export interface IoModule {
   group?: string;                           // boards with the same group name talk to each other
   share?: number[];                         // datastreams sent to the group when they change
   recv?: { from: number; to: number }[];    // remote V`from` → local V`to`
+  /* drive module: distance sensors for "Avoid obstacles" */
+  sens?: { v: number; dir: 'f' | 'fl' | 'fr' | 'l' | 'r' | 'b' }[];
 }
 export type CustomProto = 'at' | 'line' | 'raw' | 'modbus';
 /** A command: UART text ("AT+CSQ") or hex ("FF 01 86"), I2C register write, SPI bytes. `expect` = reply to wait for. */
@@ -271,6 +273,7 @@ export const WIDGET_CATALOG: { type: WidgetType; label: string; icon: string; w:
   { type: 'color', label: 'Color picker', icon: 'palette', w: 3, h: 3, desc: 'Pick an RGB colour for LEDs' },
   { type: 'segmented', label: 'Segmented', icon: 'segments', w: 4, h: 2, desc: 'Choose one of several modes' },
   { type: 'label', label: 'Label', icon: 'text', w: 3, h: 2, desc: 'Show string values from the device' },
+  { type: 'joystick', label: 'Joystick', icon: 'move', w: 4, h: 4, desc: 'Drive by hand: X and Y from −100 to 100, back to 0 when let go' },
 ];
 
 export const HARDWARE = ['ESP32', 'ESP32-S2', 'ESP32-S3', 'ESP32-C3', 'ESP32-C5', 'ESP32-C6', 'ESP32-C61', 'ESP8266', 'Raspberry Pi Pico W', 'Raspberry Pi', 'Arduino UNO R4 WiFi', 'STM32 + ESP-AT', 'Other'];

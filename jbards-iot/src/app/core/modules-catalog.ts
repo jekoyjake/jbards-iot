@@ -76,6 +76,8 @@ export interface ModuleDef {
   custom?: boolean;
   /** Logs the shared datastreams (SD card). */
   logs?: boolean;
+  /** Pins, settings, inputs or commands that depend on the module's own settings (motor driver, wheel layout). */
+  dyn?: (m: IoModule) => Partial<ModuleDef>;
 }
 
 const I2C_WIRING = ['VCC → 3V3 (or 5V if the module says so)', 'GND → GND', 'SDA → I2C SDA', 'SCL → I2C SCL'];
@@ -86,6 +88,99 @@ const LINE_SHOW: ModCommand = { cmd: 'show', label: 'Show text', verb: 'Show on'
 const CLEAR: ModCommand = { cmd: 'clear', label: 'Clear', verb: 'Clear', arg: 'none' };
 const SEND_TEXT: ModCommand = { cmd: 'send', label: 'Send a message', verb: 'Send through', arg: 'text', hint: 'Boards in the group get it as a message' };
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+/* ---------------- Motors & robots: one "drive" module for any driver and wheel layout ---------------- */
+export const MOTOR_DRIVERS = [
+  { value: 'l298n', label: 'L298N', style: 'inen' },
+  { value: 'tb6612', label: 'TB6612FNG', style: 'inen' },
+  { value: 'drv8833', label: 'DRV8833', style: 'pwm2' },
+  { value: 'l9110s', label: 'L9110S / HG7881', style: 'pwm2' },
+  { value: 'mx1508', label: 'MX1508', style: 'pwm2' },
+  { value: 'bts7960', label: 'BTS7960 / IBT-2 (big motors)', style: 'pwm2' },
+  { value: 'dirpwm', label: 'DIR + PWM (Cytron MD10C, MDD10A…)', style: 'dirpwm' },
+] as const;
+export const DRIVE_LAYOUTS = [
+  { value: 'single', label: '1 motor (conveyor, winch, fan…)' },
+  { value: 'diff2', label: '2 wheels (left + right)' },
+  { value: 'tank4', label: '4 wheels, tank / skid steer' },
+  { value: 'mecanum', label: '4 mecanum wheels (moves sideways too)' },
+];
+const DRIVE_WHEELS: Record<string, [string, string][]> = {
+  single: [['m', 'Motor']],
+  diff2: [['l', 'Left'], ['r', 'Right']],
+  tank4: [['fl', 'Front-left'], ['fr', 'Front-right'], ['rl', 'Rear-left'], ['rr', 'Rear-right']],
+  mecanum: [['fl', 'Front-left'], ['fr', 'Front-right'], ['rl', 'Rear-left'], ['rr', 'Rear-right']],
+};
+/** Where a distance sensor points, for "Avoid obstacles". */
+export const SENSOR_DIRS = [
+  { value: 'f', label: 'Front' }, { value: 'fl', label: 'Front-left' }, { value: 'fr', label: 'Front-right' },
+  { value: 'l', label: 'Left' }, { value: 'r', label: 'Right' }, { value: 'b', label: 'Back' },
+] as const;
+const SPEED: Omit<ModReading, 'key' | 'label'> = { dataType: 'int', min: -100, max: 100, decimals: 0, auto: true };
+
+function driveSpec(m: IoModule): Partial<ModuleDef> {
+  const drv = MOTOR_DRIVERS.find((d) => d.value === m.opt?.['driver']) ?? MOTOR_DRIVERS[0];
+  const layout = String(m.opt?.['layout'] ?? 'diff2');
+  const wheels = DRIVE_WHEELS[layout] ?? DRIVE_WHEELS['diff2'];
+  const single = layout === 'single', mecanum = layout === 'mecanum';
+  const pins: ModPin[] = [];
+  for (const [k, w] of wheels) {
+    if (drv.style === 'inen') {
+      const l298 = drv.value === 'l298n';
+      pins.push({ key: k + '1', label: `${w} IN1`, drives: true }, { key: k + '2', label: `${w} IN2`, drives: true },
+        { key: k + 'e', label: `${w} ${l298 ? 'EN (speed)' : 'PWM'}`, drives: true, optional: l298,
+          hint: l298 ? 'Take the ENA/ENB jumper off and wire EN here for speed control. Empty = full speed only.' : undefined });
+    } else if (drv.style === 'pwm2') {
+      const bts = drv.value === 'bts7960';
+      pins.push({ key: k + '1', label: `${w} ${bts ? 'RPWM' : 'IN1'}`, drives: true }, { key: k + '2', label: `${w} ${bts ? 'LPWM' : 'IN2'}`, drives: true });
+    } else {
+      pins.push({ key: k + '1', label: `${w} DIR`, drives: true }, { key: k + 'e', label: `${w} PWM`, drives: true });
+    }
+  }
+  if (drv.value === 'tb6612') pins.push({ key: 'stby', label: 'STBY', drives: true, optional: true, hint: 'Or tie STBY to 3V3' });
+
+  const options: ModOption[] = [
+    { key: 'driver', label: 'Motor driver', type: 'select', def: 'l298n', choices: MOTOR_DRIVERS.map((d) => ({ value: d.value, label: d.label })) },
+    { key: 'layout', label: 'Wheels', type: 'select', def: 'diff2', choices: DRIVE_LAYOUTS,
+      hint: layout === 'diff2' ? '4 wheels with both left motors wired together on one channel? Use this too.' : undefined },
+    { key: 'top', label: 'Top speed (%)', type: 'number', def: 100, min: 10, max: 100 },
+    { key: 'min', label: 'Start-up power (%)', type: 'number', def: drv.value === 'l298n' ? 45 : 25, min: 0, max: 90, hint: 'The least power that still turns the wheels' },
+    { key: 'ramp', label: 'Soft start (ms to full speed)', type: 'number', def: 300, min: 0, max: 5000 },
+    { key: 'freq', label: 'PWM frequency (Hz)', type: 'number', def: drv.value === 'l298n' ? 1000 : 20000, min: 100, max: 40000,
+      hint: drv.value === 'l298n' ? 'L298N works best at about 1000 Hz' : 'High (20000) is quiet; lower it if slow speeds are weak' },
+    ...wheels.map(([k, w]): ModOption => ({ key: 'flip_' + k, label: `Reverse the ${w.toLowerCase()} motor`, type: 'bool', def: false })),
+  ];
+  if (!single) {
+    options.push({ key: 'failsafe', label: 'Stop when the connection drops (driving by hand)', type: 'bool', def: true });
+    if ((m.sens ?? []).length) {
+      options.push(
+        { key: 'stop', label: 'Avoid: turn away below (cm)', type: 'number', def: 20, min: 5, max: 200 },
+        { key: 'slow', label: 'Avoid: slow down below (cm)', type: 'number', def: 45, min: 10, max: 400 },
+        { key: 'cruise', label: 'Avoid: cruise speed (%)', type: 'number', def: 60, min: 10, max: 100 },
+        { key: 'turn', label: 'Avoid: turning speed (%)', type: 'number', def: 55, min: 10, max: 100 },
+      );
+    }
+  }
+
+  const inputs: ModReading[] = [{ key: 'y', label: single ? 'Speed (−100 back … 100 forward)' : 'Forward / back (−100…100)', ...SPEED }];
+  if (mecanum) inputs.push({ key: 'x', label: 'Sideways (−100 left … 100 right)', ...SPEED });
+  if (!single) inputs.push({ key: 'r', label: 'Turn (−100 left … 100 right)', ...SPEED },
+    { key: 'mode', label: 'Avoid obstacles on/off (1 / 0)', dataType: 'bool', min: 0, max: 1, decimals: 0, auto: (m.sens ?? []).length > 0 });
+
+  const sp = (cmd: string, label: string, verb: string): ModCommand => ({ cmd, label, verb, arg: 'x', argLabel: 'speed %', min: 0, max: 100, def: 60 });
+  const commands: ModCommand[] = [sp('fwd', 'Forward', 'Forward with'), sp('back', 'Back', 'Back with')];
+  if (!single) commands.push(sp('left', 'Turn left (spin)', 'Turn left with'), sp('right', 'Turn right (spin)', 'Turn right with'));
+  if (mecanum) commands.push(sp('sleft', 'Slide left', 'Slide left with'), sp('sright', 'Slide right', 'Slide right with'));
+  commands.push({ cmd: 'stop', label: 'Stop', verb: 'Stop', arg: 'none' });
+  if (!single) commands.push({ cmd: 'auto', label: 'Avoid obstacles on/off', verb: 'Avoid obstacles with', arg: 'x', argLabel: 'on (1) / off (0)', min: 0, max: 1, def: 1 });
+
+  const wiring = drv.style === 'inen'
+    ? ['Motor battery + → driver 12V/VM, − → GND', 'Driver GND → board GND (needed)', 'Each motor → its OUT1/OUT2 (or A/B) pair', 'IN / EN / PWM pins → the board pins below', 'Never power motors from the board\'s 3V3 / 5V']
+    : drv.style === 'pwm2'
+      ? ['Motor battery + → driver VM/VCC, − → GND', 'Driver GND → board GND (needed)', 'Each motor → its output pair', drv.value === 'bts7960' ? 'R_EN and L_EN → 3V3; VCC → 5V' : 'IN1 / IN2 → the board pins below']
+      : ['Motor battery → driver power input', 'Driver GND → board GND (needed)', 'DIR and PWM → the board pins below'];
+  return { pins, options, inputs, commands, wiring };
+}
 
 export const MODULES: ModuleDef[] = [
   /* ---------------- Displays ---------------- */
@@ -241,7 +336,7 @@ export const MODULES: ModuleDef[] = [
       { cmd: 'tone', label: 'Tone', verb: 'Tone on', arg: 'x', argLabel: 'Hz (0.5 s)', min: 50, max: 10000, def: 1000 },
       { cmd: 'stop', label: 'Stop', verb: 'Stop', arg: 'none' }],
     wiring: ['+ → its pin', '− → GND', 'Loud buzzers: drive them through a transistor'] },
-  { type: 'stepper', label: 'Stepper motor (A4988 / DRV8825)', short: 'Stepper', group: 'Outputs', bus: 'pins', icon: 'refresh', hint: 'Exact moves: curtains, feeders, valves',
+  { type: 'stepper', label: 'Stepper motor (A4988 / DRV8825)', short: 'Stepper', group: 'Motors & robots', bus: 'pins', icon: 'refresh', hint: 'Exact moves: curtains, feeders, valves',
     pins: [{ key: 'step', label: 'STEP', drives: true }, { key: 'dir', label: 'DIR', drives: true }, { key: 'en', label: 'EN', drives: true, optional: true, hint: 'Turns the motor off when idle (saves power)' }],
     options: [{ key: 'speed', label: 'Speed (steps/s)', type: 'number', def: 800, min: 10, max: 20000 },
       { key: 'accel', label: 'Acceleration (steps/s²)', type: 'number', def: 2000, min: 10, max: 100000 }],
@@ -302,6 +397,14 @@ export const MODULES: ModuleDef[] = [
     options: [{ key: 'ch', label: 'Channel', type: 'number', def: 76, min: 0, max: 125, hint: 'Same on every board' }],
     commands: [SEND_TEXT], wiring: [...SPI_WIRING, 'CE → its CE pin', '10 µF capacitor across VCC and GND'], power: '3.3 V only; PA+LNA versions need a steady 3.3 V supply.' },
 
+  /* ---------------- Motors & robots ---------------- */
+  { type: 'drive', label: 'DC motors / robot wheels', short: 'Drive', group: 'Motors & robots', bus: 'pins', icon: 'move',
+    hint: 'L298N, TB6612, DRV8833, BTS7960 and more: 1 motor, 2 wheels, 4 wheels or mecanum. Drive by hand, from rules, or let it avoid obstacles.',
+    readings: [{ key: 'state', label: 'Drive status', dataType: 'string', auto: true }],
+    events: '"avoid: turning right", "stopped: connection lost"…',
+    power: 'Use a separate battery for the motors and connect its GND to the board GND.',
+    ...driveSpec({ id: '', type: 'drive' }), dyn: driveSpec },
+
   /* ---------------- Custom ---------------- */
   { type: 'custom_uart', label: 'Custom serial (UART / RS485)', short: 'Serial', group: 'Custom', bus: 'uart', icon: 'terminal', hint: 'Any serial module: AT commands, text lines, raw bytes or Modbus RTU',
     baud: 9600, custom: true, console: true, events: 'lines it sends by itself',
@@ -316,15 +419,20 @@ export const MODULES: ModuleDef[] = [
     commands: [{ cmd: 'send', label: 'Send bytes', verb: 'Send to', arg: 'text', hint: 'Hex bytes like 9F 00 00, with {V2} values' }], wiring: SPI_WIRING },
 ];
 
-export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Phone & storage', 'Wireless', 'Custom'];
+export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Motors & robots', 'Phone & storage', 'Wireless', 'Custom'];
 export const GROUP_COLOR: Record<string, string> = {
   'Displays': '#60a5fa', 'Climate & air': '#f472b6', 'Light & distance': '#facc15', 'Motion & position': '#2dd4bf', 'Power & weight': '#fb923c',
-  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Phone & storage': '#f87171', 'Wireless': '#a5b4fc', 'Custom': '#e2e8f0',
+  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Motors & robots': '#fb7185', 'Phone & storage': '#f87171', 'Wireless': '#a5b4fc', 'Custom': '#e2e8f0',
 };
 const BY_TYPE = new Map(MODULES.map((d) => [d.type, d]));
 const UNKNOWN: ModuleDef = { type: '?', label: 'Unknown module', short: '?', group: 'Custom', bus: 'pins', icon: 'alert', hint: 'Not known by this app version' };
 
 export function moduleDef(type: string): ModuleDef { return BY_TYPE.get(type) ?? UNKNOWN; }
+/** The module's definition with the parts that depend on its own settings (pins of the chosen motor driver…). */
+export function moduleSpec(m: IoModule): ModuleDef {
+  const d = moduleDef(m.type);
+  return d.dyn ? { ...d, ...d.dyn(m) } : d;
+}
 export function moduleColor(m: IoModule) { return GROUP_COLOR[moduleDef(m.type).group] ?? '#e2e8f0'; }
 export function moduleName(m: IoModule) { return m.name?.trim() || moduleDef(m.type).short; }
 
@@ -344,7 +452,7 @@ export function displayCols(m: IoModule): number {
 
 /** Every GPIO a module uses, with its role: its own pins plus the shared bus pins. */
 export function moduleGpios(io: IoConfig, m: IoModule): { gpio: number; role: string; shared: boolean }[] {
-  const d = moduleDef(m.type);
+  const d = moduleSpec(m);
   const out: { gpio: number; role: string; shared: boolean }[] = [];
   for (const p of d.pins ?? []) {
     const g = m.pins?.[p.key];

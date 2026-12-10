@@ -56,7 +56,7 @@
 #include <DallasTemperature.h>
 #endif
 
-#define JBU_VERSION "universal-1.4.0"
+#define JBU_VERSION "universal-1.5.0"
 
 // BOOT button of the usual dev boards (hold 5 s to open the setup page again).
 #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C61) || defined(CONFIG_IDF_TARGET_ESP32H2)
@@ -281,8 +281,16 @@ float val[JB_MAX_PINS];
 bool known[JB_MAX_PINS];
 uint8_t depth = 0;               // rule → action → rule… nesting guard
 
+uint32_t setAt[JB_MAX_PINS];     // millis() of each datastream's last value
+
 bool engineValue(uint8_t v, float& x) {   // for the SD logger (another task: a float read is atomic)
   if (v >= JB_MAX_PINS || !known[v]) return false;
+  x = val[v];
+  return true;
+}
+/** A value no older than maxAgeMs (the drive module's distance sensors). */
+bool engineFresh(uint8_t v, float& x, uint32_t maxAgeMs) {
+  if (v >= JB_MAX_PINS || !known[v] || millis() - setAt[v] > maxAgeMs) return false;
   x = val[v];
   return true;
 }
@@ -489,6 +497,7 @@ void setV(uint8_t v, float x, uint8_t dec, Src src) {
   bool hadOld = known[v];
   float old = val[v];
   val[v] = x;
+  setAt[v] = millis();
   known[v] = true;
   if (src != Src::App) report(v, x, dec);   // app values are already on the server
   if (!hadOld || fabsf(old - x) > 0.0001f) {
@@ -811,7 +820,7 @@ void loadModules(JsonDocument& doc) {
     const char* name = j["name"] | "";
     strlcpy(m->name, *name ? name : type, sizeof m->name);
     m->index = modCount;
-    m->everyMs = (uint32_t)(constrain(j["every"] | 5.0f, 0.2f, 86400.0f) * 1000);
+    m->everyMs = (uint32_t)(constrain(j["every"] | 5.0f, 0.05f, 86400.0f) * 1000);
     m->nextAt = millis() + 2000 + modCount * 137;   // first readings spread out
     int con = j["con"] | -1;
     m->conV = con >= 0 && con < JB_MAX_PINS ? con : -1;
@@ -1146,6 +1155,9 @@ const char* signalText() {
   snprintf(buf, sizeof buf, "%d dBm (%s)", r, q);
   return buf;
 }
+
+/** The drive module stops when this is false (driving by hand from the app). */
+bool netOnline() { return jb.connected(); }
 
 void setup() {
   Serial.begin(115200);
