@@ -230,7 +230,7 @@ export const guide: Section[] = [
   /* ------------------------------------------------------------------ */
   {
     id: 'ai-agent', group: 'Use', title: 'AI agent', icon: '🤖',
-    keywords: 'ai chat gpt deepseek build automatically mcp claude',
+    keywords: 'ai chat gpt build automatically mcp claude',
     lead: 'Say what you want. The agent creates projects, wiring, Logic, dashboards and automations, step by step, in front of you.',
     body: (
       <>

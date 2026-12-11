@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { guide } from './sections/guide';
-import { dev } from './sections/dev';
 import type { Section } from './sections/types';
 
-const SECTIONS: Section[] = [...guide, ...dev];
+const SECTIONS: Section[] = guide;
 const APP = 'https://jbards-iot.web.app';
 
 export default function App() {
@@ -85,11 +84,10 @@ export default function App() {
           <section className="hero">
             <div className="eyebrow">Documentation · v1.6</div>
             <h1>Make things that <span className="grad">talk to your phone.</span></h1>
-            <p>Everything you need to wire, program and control your devices with JBards IoT. No code required, but plenty for the curious.</p>
+            <p>Everything you need to wire, program and control your devices with JBards IoT. No code required.</p>
             <div className="hero-cta">
               <a className="btn" href="#quick-start">⚡ Quick start</a>
               <a className="btn ghost" href="#hardware">🔌 Explore hardware</a>
-              <a className="btn ghost" href="#architecture">🏗️ For developers</a>
             </div>
             <div className="stats">
               <div><b>40</b><span>modules</span></div>
