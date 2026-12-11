@@ -34,6 +34,7 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
             </div>
           </div>
           <div class="row">
+            <a class="btn" routerLink="/device/dashboard" [queryParams]="{ id: d.id }" title="This device's widgets only, without the menu"><jb-icon name="maximize" /> Widgets only</a>
             <a class="btn" [routerLink]="['/templates', d.templateId]"><jb-icon name="edit" /> Edit dashboard</a>
           </div>
         </div>

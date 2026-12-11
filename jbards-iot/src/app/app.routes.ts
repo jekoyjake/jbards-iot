@@ -5,6 +5,8 @@ import { adminGuard } from './core/services/admin-guard';
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./features/auth/login').then((m) => m.Login), title: 'Sign in · JBards IoT' },
   { path: 'reset-password', loadComponent: () => import('./features/auth/reset-password').then((m) => m.ResetPassword), title: 'Reset password · JBards IoT' },
+  // A device's widgets only, without the app menu (wall tablet, phone home screen).
+  { path: 'device/dashboard', canActivate: [authGuard], loadComponent: () => import('./features/devices/device-dashboard').then((m) => m.DeviceDashboard), title: 'Dashboard · JBards IoT' },
   {
     path: '',
     canActivate: [authGuard],
