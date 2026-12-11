@@ -187,8 +187,17 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
               <label class="field narrow"><span class="label">Group name</span>
                 <input class="input mono" [value]="m.group ?? 'home'" maxlength="16" (change)="set({ group: $any($event.target).value.trim() || 'home' })" aria-label="Group name" />
                 <small class="faint">Boards with the same group name hear each other.</small></label>
+              <div class="how">
+                <b>How it works:</b> put this module on two or more boards, with the same group name.
+                One board <b>sends</b> a value (say its Temperature, V0); the others <b>receive</b> it into one of their own datastreams.
+                Example: board A sends V0 · Temperature → board B receives "their V0" into its V3 · Outside temp, and can show it or use it in Logic.
+                Works without WiFi or internet, about 100 m apart. For text messages, use the <b>Send</b> block in Logic.
+              </div>
             }
             <div class="label sub">{{ d.logs ? 'Datastreams written to each row' : 'Send these to the other boards when they change' }}</div>
+            @if (!t.datastreams.length) {
+              <p class="faint text-sm">This project has no datastreams yet. Add one in the <b>Datastreams</b> tab (or set up a pin or sensor), then tick it here to send it.</p>
+            }
             <div class="chips">
               @for (s of t.datastreams; track s.pin) {
                 <label class="chip" [class.on]="(m.share ?? []).includes(s.pin)"><input type="checkbox" [checked]="(m.share ?? []).includes(s.pin)" (change)="toggleShare(s.pin)" /> V{{ s.pin }} · {{ s.name }}</label>
@@ -196,6 +205,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
             </div>
             @if (d.link) {
               <div class="label sub">Receive from the other boards</div>
+              <p class="faint text-sm">Each row: the other board's datastream number → which of this board's datastreams it goes into.</p>
               @for (r of m.recv ?? []; track $index; let i = $index) {
                 <div class="row">
                   <span>their V</span><input class="input mono num" type="number" min="0" max="63" [value]="r.from" (change)="setRecv(i, { from: +$any($event.target).value })" aria-label="Their datastream" />
@@ -206,7 +216,8 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
                   <button class="btn ghost sm icon" (click)="removeRecv(i)" aria-label="Remove"><jb-icon name="x" [size]="12" /></button>
                 </div>
               }
-              <button class="btn ghost sm" (click)="addRecv()" [disabled]="!t.datastreams.length"><jb-icon name="plus" [size]="13" /> Receive a value</button>
+              <button class="btn ghost sm" (click)="addRecv()" [disabled]="!t.datastreams.length" [title]="t.datastreams.length ? '' : 'Add a datastream first: received values go into one'"><jb-icon name="plus" [size]="13" /> Receive a value</button>
+              @if (!t.datastreams.length) { <small class="faint">Add a datastream first: a received value needs a place to go.</small> }
             }
           </div>
         }
@@ -340,6 +351,8 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
       }
     </div>`,
   styles: `
+    .how { margin: 4px 0 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; color: var(--text-muted);
+      background: color-mix(in srgb, var(--c-primary, #22d3ee) 7%, transparent); }
     .mod { border: 1px solid var(--border); border-radius: 12px; box-shadow: inset 3px 0 0 var(--c); margin-top: var(--sp-3); }
     .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
     .tog { border: 0; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; flex: none; }
@@ -366,7 +379,9 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--border); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
     .chip input { display: none; }
-    .chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+    .chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); font-weight: 600; }
+    .chip.on::before { content: '✓'; font-weight: 800; color: var(--c); }
+    .chip:not(.on) { color: var(--text-muted); }
     .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; font-size: 12.5px; color: var(--text-muted); }
     .row .input { width: auto; min-width: 0; }
     .row .grow { flex: 1 1 180px; }
