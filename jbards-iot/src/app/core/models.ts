@@ -20,14 +20,14 @@ export interface Datastream {
 
 export type WidgetType =
   | 'switch' | 'button' | 'slider' | 'gauge' | 'value'
-  | 'led' | 'chart' | 'terminal' | 'map' | 'color' | 'segmented' | 'label' | 'joystick';
+  | 'led' | 'chart' | 'terminal' | 'map' | 'color' | 'segmented' | 'label' | 'joystick' | 'camera';
 
 export interface Widget {
   id: string;
   type: WidgetType;
   title: string;
   pin?: number;          // bound datastream
-  pins?: number[];       // multi-series charts · joystick: [X, Y]
+  pins?: number[];       // multi-series charts · joystick: [X, Y] · camera: [take photo, live view]
   x: number; y: number; w: number; h: number;   // 12-column grid units
   options?: Record<string, unknown>;
 }
@@ -273,10 +273,11 @@ export const WIDGET_CATALOG: { type: WidgetType; label: string; icon: string; w:
   { type: 'color', label: 'Color picker', icon: 'palette', w: 3, h: 3, desc: 'Pick an RGB colour for LEDs' },
   { type: 'segmented', label: 'Segmented', icon: 'segments', w: 4, h: 2, desc: 'Choose one of several modes' },
   { type: 'label', label: 'Label', icon: 'text', w: 3, h: 2, desc: 'Show string values from the device' },
+  { type: 'camera', label: 'Camera', icon: 'camera', w: 6, h: 6, desc: 'Photos and live view from a camera module (ESP32-CAM)' },
   { type: 'joystick', label: 'Joystick', icon: 'move', w: 4, h: 4, desc: 'Drive by hand: X and Y from −100 to 100, back to 0 when let go' },
 ];
 
-export const HARDWARE = ['ESP32', 'ESP32-S2', 'ESP32-S3', 'ESP32-C3', 'ESP32-C5', 'ESP32-C6', 'ESP32-C61', 'ESP8266', 'Raspberry Pi Pico W', 'Raspberry Pi', 'Arduino UNO R4 WiFi', 'STM32 + ESP-AT', 'Other'];
+export const HARDWARE = ['ESP32', 'ESP32-CAM', 'ESP32-S2', 'ESP32-S3', 'ESP32-C3', 'ESP32-C5', 'ESP32-C6', 'ESP32-C61', 'ESP8266', 'Raspberry Pi Pico W', 'Raspberry Pi', 'Arduino UNO R4 WiFi', 'STM32 + ESP-AT', 'Other'];
 
 export function uid(prefix = ''): string {
   return prefix + crypto.randomUUID();
@@ -324,4 +325,74 @@ export interface AgentReply {
   messages: AgentMessage[];
   pending: AgentPending | null;
   usage: { tokens: number; cost: number; today: number; limit: number };
+}
+
+/* ---------- Paying for Pro (GCash / GoTyme with proof), admin ---------- */
+
+/** A way to pay, set by admins: the account people send money to. */
+export interface PayMethod {
+  id: string;              // "gcash", "gotyme"
+  name: string;            // "GCash"
+  accountName: string;
+  number: string;          // mobile or account number
+  qrUrl: string | null;    // QR code picture
+  note: string;            // extra instructions
+  enabled: boolean;
+}
+export interface PriceOption { months: number; amount: number; }
+export interface BillingSettings { currency: string; prices: PriceOption[]; methods: PayMethod[]; }
+
+export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export interface Payment {
+  id: string;
+  ownerId: string;
+  method: string;
+  months: number;
+  amount: number;
+  currency: string;
+  reference: string;
+  proofPath: string;
+  status: PaymentStatus;
+  /** Why it was rejected (shown to the user). */
+  note: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  /** Pro end date this payment gave. */
+  proUntil: string | null;
+  /** Admin lists only. */
+  email?: string;
+  displayName?: string | null;
+}
+export interface PaymentRequest { method: string; months: number; reference: string; proofPath: string; }
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  displayName: string | null;
+  plan: 'free' | 'pro';
+  proUntil: string | null;
+  isAdmin: boolean;
+  suspended: boolean;
+  createdAt: string;
+  lastSignInAt: string | null;
+  projects: number;
+  devices: number;
+  messages: number;
+  paid: number;
+}
+export interface AdminStats {
+  users: number; newUsers7d: number; pro: number; pending: number;
+  revenueMonth: number; revenueTotal: number; devices: number; online: number;
+}
+export interface AdminLogEntry { id: number; action: string; targetId: string | null; detail: string; createdAt: string; }
+
+/* ---------- Camera ---------- */
+export interface Photo {
+  id: string;
+  deviceId: string | null;
+  path: string;
+  bytes: number;
+  reason: string | null;                    // "app", "logic"…
+  createdAt: string;
+  expiresAt: string;
 }

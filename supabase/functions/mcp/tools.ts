@@ -34,6 +34,69 @@ const LEVELS = ['info', 'warning', 'critical'];
 const WIDGET_TYPES: string[] = catalog.widgets.map((w: Obj) => w.type);
 const PIN_MODES: string[] = catalog.pinModes.map((m: Obj) => m.mode);
 const MODULES = new Map<string, Obj>(catalog.modules.map((m: Obj) => [m.type, m]));
+
+/** A module's pins and inputs for its chosen options (a motor driver's pins depend on the driver and wheel layout). */
+function specFor(type: string, opt: Obj = {}): { pins: Obj[]; inputs: Obj[] } {
+  const d = MODULES.get(type);
+  if (!d) return { pins: [], inputs: [] };
+  if (!d.variants) return { pins: d.pins ?? [], inputs: d.inputs ?? [] };
+  const pick = (o: Obj) => (opt[o.key] ?? o.def);
+  const want = Object.fromEntries((d.options ?? []).filter((o: Obj) => o.type === 'select').map((o: Obj) => [o.key, pick(o)]));
+  const v = (d.variants as Obj[]).find((x) => Object.entries(x.when).every(([k, val]) => want[k] === val)) ?? d.variants[0];
+  return { pins: v.pins, inputs: v.inputs };
+}
+
+/**
+ * Gives every module pin the agent left out a free GPIO, the way the app does when a module is added:
+ * a pin that isn't a boot / USB / input-only pin first. Returns what it picked, for the agent to tell the user.
+ */
+function autoPins(io: Obj, hardware: string, warn: string[]): string[] {
+  const chip: Obj | undefined = (catalog.chips as Obj)[hardware];
+  if (!chip || !Array.isArray(io.modules)) return [];
+  const notes: Obj = chip.notes ?? {};
+  const usb = (g: number) => /usb/i.test(String(notes[g] ?? ''));
+  const taken = new Set<number>([...(io.pins ?? []).map((p: Obj) => p.gpio)]);
+  if (isNum(io.led)) taken.add(io.led);
+  taken.add(isNum(io.button) ? io.button : chip.boot);
+  if (io.i2c) { taken.add(io.i2c.sda); taken.add(io.i2c.scl); }
+  if (io.spi) { taken.add(io.spi.sck); taken.add(io.spi.miso); taken.add(io.spi.mosi); }
+  for (const m of io.modules as Obj[]) for (const g of Object.values(m.pins ?? {})) if (isNum(g) && (g as number) >= 0) taken.add(g as number);
+  const ok = (g: number, drives: boolean) => chip.gpios.includes(g) && !taken.has(g) && !usb(g) && (!drives || !(chip.inputOnly ?? []).includes(g));
+  // A GPIO a module owns must not also be a plain pin row (the app would drive it twice).
+  const owner = new Map<number, string>();
+  for (const m of io.modules as Obj[]) for (const [k, g] of Object.entries(m.pins ?? {})) if (isNum(g) && (g as number) >= 0) owner.set(g as number, `${m.id} ${k}`);
+  if (Array.isArray(io.pins)) {
+    const dup = (io.pins as Obj[]).filter((p) => owner.has(p.gpio));
+    if (dup.length) {
+      io.pins = (io.pins as Obj[]).filter((p) => !owner.has(p.gpio));
+      warn.push(`Removed pin row(s) for GPIO ${dup.map((p) => p.gpio).join(', ')}: a module already uses them (${dup.map((p) => owner.get(p.gpio)).join(', ')}). Module pins go only in the module's "pins"; the module drives them itself.`);
+    }
+  }
+  const picked: string[] = [];
+  for (const m of io.modules as Obj[]) {
+    const spec = specFor(m.type, m.opt ?? {});
+    const known = new Set(spec.pins.map((r) => r.key));
+    const stray = Object.keys(m.pins ?? {}).filter((k) => !known.has(k));
+    if (stray.length) {
+      warn.push(`Module ${m.id}: pin name(s) ${stray.join(', ')} don't exist for these options and were dropped. Its pins are: ${spec.pins.map((r) => `${r.key} (${r.label})`).join(', ')}.`);
+      for (const k of stray) delete m.pins[k];
+    }
+    for (const r of spec.pins) {
+      if (r.optional || (isNum(m.pins?.[r.key]) && m.pins[r.key] >= 0)) continue;
+      const prefer = r.key === 'rx' ? chip.uart?.rx : r.key === 'tx' ? chip.uart?.tx : r.key === 'cs' ? chip.spi?.cs : undefined;
+      const g = isNum(prefer) && ok(prefer, !!r.drives) ? prefer
+        : chip.gpios.find((x: number) => ok(x, !!r.drives) && !notes[x]) ?? chip.gpios.find((x: number) => ok(x, !!r.drives));
+      if (g === undefined) { warn.push(`Module ${m.id}: no free GPIO left for ${r.label}.`); continue; }
+      (m.pins ??= {})[r.key] = g;
+      taken.add(g);
+      picked.push(`${m.name ?? m.id} ${r.label} → GPIO ${g}`);
+    }
+    for (const r of spec.inputs) {
+      if (r.auto && !isNum(m.in?.[r.key])) warn.push(`Module ${m.id}: input "${r.key}" (${r.label}) has no datastream. Add a writable one with set_datastream and set in.${r.key}.`);
+    }
+  }
+  return picked;
+}
 const RULE_TRIGGERS = ['on', 'off', 'change', 'above', 'below', 'every', 'time', 'boot', 'msg'];
 const RULE_ACTIONS = ['set', 'toggle', 'pulse', 'wait', 'cmd'];
 const CONTACT_NAME = /^[A-Za-z][A-Za-z0-9 _-]{0,15}$/;
@@ -294,7 +357,7 @@ const REFERENCE: Record<string, () => unknown> = {
   widgets: () => ({
     grid: '12 columns; x, y, w, h are grid units. set_widget places new widgets at the bottom if x/y are left out.',
     types: catalog.widgets,
-    shape: { id: 'text', type: WIDGET_TYPES, title: 'text', pin: 'datastream', pins: 'chart: several datastreams', x: 0, y: 0, w: 3, h: 2, options: 'object, type specific (e.g. segmented: {"labels":["Off","Auto","On"]}, gauge: {"warn":30,"crit":40})' },
+    shape: { id: 'text', type: WIDGET_TYPES, title: 'text', pin: 'datastream', pins: 'chart: several datastreams; joystick: [X, Y]; camera: [take photo, live view] (the camera module inputs shot and live)', x: 0, y: 0, w: 3, h: 2, options: 'object, type specific (e.g. segmented: {"labels":["Off","Auto","On"]}, gauge: {"warn":30,"crit":40})' },
   }),
   hardware: () => ({
     shape: {
@@ -366,9 +429,16 @@ export const TOOLS: Tool[] = [
     inputSchema: obj({
       topic: { type: 'string', enum: [...Object.keys(REFERENCE), 'module'] },
       module_type: { type: 'string', description: 'For topic "module": a module type such as "oled" or "gsm".' },
+      options: { type: 'object', description: 'For topic "module": the module options you plan to use (e.g. {"layout":"mecanum"}); some modules have different pins per option.' },
     }, ['topic']),
     run: async (_ctx, a) => {
-      if (a.topic === 'module') return MODULES.get(a.module_type) ?? fail(`Unknown module type "${a.module_type}". See topic "modules".`);
+      if (a.topic === 'module') {
+        const d = MODULES.get(a.module_type) ?? fail(`Unknown module type "${a.module_type}". See topic "modules".`);
+        if (!d.variants) return d;
+        // Only the pins / inputs for the options asked about (default choices otherwise).
+        const { variants: _v, ...rest } = d;
+        return { ...rest, ...specFor(d.type, a.options ?? {}), note: 'Pins and inputs depend on the select options: pass options (e.g. {"driver":"l298n","layout":"mecanum"}) to see them. Pins you leave out are picked for you.' };
+      }
       return (REFERENCE[a.topic] ?? (() => fail('Unknown topic.')))();
     },
   },
@@ -445,10 +515,14 @@ export const TOOLS: Tool[] = [
         if (!Array.isArray(a.widgets)) fail('"widgets" must be a list.');
         patch.widgets = (a.widgets as Obj[]).map((w) => checkWidget(w, pins, warn));
       }
-      if (a.hardware_setup !== undefined) patch.io_config = checkIo(structuredClone(a.hardware_setup), pins, warn);
+      let picked: string[] = [];
+      if (a.hardware_setup !== undefined) {
+        patch.io_config = checkIo(structuredClone(a.hardware_setup), pins, warn);
+        picked = autoPins(patch.io_config, patch.hardware ?? p.hardware, warn);
+      }
       if (!Object.keys(patch).length) fail('Nothing to change.');
       const saved = await saveProject(ctx, p.id, patch);
-      return { saved: Object.keys(patch).map((k) => (k === 'io_config' ? 'hardware_setup' : k)), warnings: warn, project: projectSummary(saved, []) };
+      return { saved: Object.keys(patch).map((k) => (k === 'io_config' ? 'hardware_setup' : k)), ...(picked.length ? { pins_picked: picked } : {}), warnings: warn, project: projectSummary(saved, []) };
     },
   },
   {
@@ -542,7 +616,7 @@ export const TOOLS: Tool[] = [
   /* ---------- hardware & board logic ---------- */
   {
     name: 'update_hardware', title: 'Change the hardware setup', write: true,
-    description: 'Change parts of the hardware setup (JBards universal firmware): pins, modules, i2c, spi, led, button, tz, contacts, rules. Each key you give replaces that part; null removes it; keys you leave out stay. Boards pick it up within seconds. Shapes: get_reference topics "hardware", "modules", "logic".',
+    description: 'Change parts of the hardware setup (JBards universal firmware): pins, modules, i2c, spi, led, button, tz, contacts, rules. Each key you give replaces that part; null removes it; keys you leave out stay. Module pins you leave out get free GPIOs (listed in pins_picked: tell the user). Boards pick it up within seconds. Shapes: get_reference topics "hardware", "modules", "logic".',
     inputSchema: obj({ project: S.project, changes: { type: 'object' } }, ['project', 'changes']),
     run: async (ctx, a) => {
       const p = await findProject(ctx, a.project);
@@ -554,8 +628,9 @@ export const TOOLS: Tool[] = [
       for (const [k, v] of Object.entries(a.changes)) { if (v === null) delete io[k]; else io[k] = v; }
       const warn: string[] = [];
       const checked = checkIo(io, new Set((p.datastreams ?? []).map((d: Obj) => d.pin)), warn);
+      const picked = autoPins(checked, p.hardware, warn);
       await saveProject(ctx, p.id, { io_config: checked });
-      return { changed: Object.keys(a.changes), warnings: warn };
+      return { changed: Object.keys(a.changes), ...(picked.length ? { pins_picked: picked } : {}), warnings: warn };
     },
   },
   {

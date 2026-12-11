@@ -11,7 +11,8 @@ const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const INSTRUCTIONS = `JBards IoT: the user's IoT projects, devices, dashboards, board logic and automations.
 Start with get_overview. Read get_project before changing a project, and get_reference for field shapes.
 Project changes reach every device of that project; boards pick up hardware and logic changes within seconds.
-Ask the user before deleting anything, and before switching outputs that move real things (pumps, locks, heaters).`;
+Ask the user before deleting anything, and before switching outputs that move real things (pumps, locks, heaters).
+A module's GPIOs go only in that module's "pins" (never also in the hardware "pins" list); pins you leave out are picked for you.`;
 
 const ok = (id: unknown, result: unknown) => ({ jsonrpc: '2.0', id, result });
 const err = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });

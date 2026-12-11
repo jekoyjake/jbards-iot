@@ -88,6 +88,10 @@ export class TemplateEditor {
       const find = (re: RegExp) => t.datastreams.find((d) => d.writable && re.test(d.name))?.pin;
       w.pins = [find(/^(turn|sideways)/i) ?? -1, find(/^(forward|speed)/i) ?? -1];
       w.title = 'Drive';
+    } else if (type === 'camera') {
+      const find = (re: RegExp) => t.datastreams.find((d) => re.test(d.name))?.pin;
+      w.pins = [find(/^take photo/i) ?? -1, find(/^live view/i) ?? -1];
+      w.title = 'Camera';
     } else w.pin = pin;
     this.mutate((d) => d.widgets.push(w));
     this.selectedId.set(w.id);

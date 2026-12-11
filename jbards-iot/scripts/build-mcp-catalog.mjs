@@ -22,6 +22,23 @@ try {
 
   const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'icon' || k === 'wiring' || k === 'power' ? undefined : v)));
   const chips = Object.fromEntries(Object.entries(p.CHIP_PINS).map(([k, v]) => [k, strip(v)]));
+  // Modules whose pins / inputs change with their options (motor driver, wheel layout…):
+  // one entry per combination of choices, so the agent and the server know the real pin names.
+  const pinList = (spec) => (spec.pins ?? []).map((x) => ({ key: x.key, label: x.label, ...(x.drives ? { drives: true } : {}), ...(x.optional ? { optional: true } : {}) }));
+  const inList = (spec) => (spec.inputs ?? []).map((x) => ({ key: x.key, label: x.label, ...(x.auto ? { auto: true } : {}) }));
+  for (const d of c.MODULES) {
+    if (!d.dyn) continue;
+    const selects = (d.options ?? []).filter((o) => o.type === 'select');
+    let combos = [{}];
+    for (const o of selects) combos = combos.flatMap((cb) => o.choices.map((ch) => ({ ...cb, [o.key]: ch.value })));
+    if (combos.length > 64) continue;
+    const base = JSON.stringify([pinList(d), inList(d)]);
+    const variants = combos.map((when) => {
+      const spec = { ...d, ...d.dyn({ id: 'm1', type: d.type, opt: when }) };
+      return { when, pins: pinList(spec), inputs: inList(spec) };
+    });
+    if (variants.some((v) => JSON.stringify([v.pins, v.inputs]) !== base)) d.variants = variants;
+  }
   const catalog = {
     hardware: m.HARDWARE,
     widgets: m.WIDGET_CATALOG.map(({ icon, ...w }) => w),

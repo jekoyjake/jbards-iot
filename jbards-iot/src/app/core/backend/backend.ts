@@ -2,7 +2,7 @@ import { InjectionToken } from '@angular/core';
 import { SUPABASE_DEFAULTS } from '../config';
 import { PlanInfo, PlanName } from '../plans';
 import {
-  AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
+  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
 } from '../models';
 
 /** Realtime change pushed from the backend to the store. */
@@ -68,6 +68,42 @@ export interface IotBackend {
   setDemoPlan?(plan: PlanName): Promise<void>;
   /** One AI chat turn. `onMessage` gets each new message as soon as the server has it (live steps). */
   agentChat(req: AgentRequest, onMessage?: (m: AgentMessage) => void): Promise<AgentReply>;
+
+  // paying for Pro
+  getBilling(): Promise<BillingSettings>;
+  myPayments(): Promise<Payment[]>;
+  /** Uploads the payment screenshot; returns its storage path. */
+  uploadProof(file: File): Promise<string>;
+  submitPayment(req: PaymentRequest): Promise<Payment>;
+  cancelPayment(id: string): Promise<void>;
+  /** A short-lived link to see a proof picture (own, or any for admins). */
+  proofUrl(path: string): Promise<string>;
+  /** Payment changes (own payments; every payment for admins). */
+  watchPayments(cb: (p: Payment) => void): () => void;
+
+  // admins
+  adminStats(): Promise<AdminStats>;
+  adminPayments(status?: PaymentStatus): Promise<Payment[]>;
+  reviewPayment(id: string, approve: boolean, note?: string): Promise<void>;
+  adminUsers(search?: string): Promise<AdminUser[]>;
+  /** Pro for `months` (added to time left), Pro with no end date (months null), or Free. */
+  adminSetPlan(userId: string, plan: PlanName, months: number | null): Promise<void>;
+  adminSuspend(userId: string, on: boolean): Promise<void>;
+  saveBilling(b: BillingSettings): Promise<void>;
+  /** Uploads a QR code picture; returns its public link. */
+  uploadQr(file: File): Promise<string>;
+  adminLog(): Promise<AdminLogEntry[]>;
+
+  /* ---------- camera ---------- */
+  /** Newest photos of a device (newest first). */
+  listPhotos(deviceId: string, limit?: number): Promise<Photo[]>;
+  /** A link to show a photo (valid for an hour). */
+  photoUrl(path: string): Promise<string>;
+  deletePhoto(id: string): Promise<void>;
+  /** The newest live-view picture as an object URL (the caller revokes it). */
+  liveFrame(deviceId: string): Promise<string | null>;
+  /** New photos and live pictures of a device. Returns a function that stops listening. */
+  watchCamera(deviceId: string, onPhoto: (p: Photo) => void, onLive: (seq: number) => void): () => void;
 }
 
 export const IOT_BACKEND = new InjectionToken<IotBackend>('IOT_BACKEND');

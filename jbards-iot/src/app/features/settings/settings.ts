@@ -43,7 +43,13 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
               <tr><td>Motors &amp; robots, GSM / SMS, radios, custom modules</td><td>—</td><td><jb-icon name="check" [size]="14" /></td></tr>
               <tr><td>AI agent chat</td><td>—</td><td>{{ short(pro.aiTokens) }} tokens a day</td></tr>
             </table>
-            @if (p.plan === 'free') { <p class="text-sm">To upgrade to <b>Pro</b>, contact the JBards IoT team.</p> }
+            @if (p.plan === 'pro') {
+              <div class="row wrap"><span class="text-sm">Pro {{ p.proUntil ? 'until ' + (p.proUntil | date: 'MMM d, y') : 'with no end date' }}</span>
+                <a class="btn sm" routerLink="/upgrade"><jb-icon name="crown" [size]="14" /> Plan &amp; billing</a></div>
+            } @else {
+              <div><a class="btn primary" routerLink="/upgrade"><jb-icon name="crown" [size]="14" /> Upgrade to Pro</a>
+                <span class="text-sm muted"> Pay with GCash or GoTyme.</span></div>
+            }
           }
           @if (store.mode === 'demo') {
             <div class="row wrap"><span class="text-sm muted">Demo: try the app as</span>

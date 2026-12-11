@@ -38,11 +38,26 @@ export interface PlanInfo {
   messagesResetAt: number;
   /** False when the server doesn't have the plans update yet (migration 0009): nothing is limited then. */
   ready: boolean;
+  /** Pro ends at this time (ms); null = no end date, or Free. */
+  proUntil: number | null;
+  /** Can open the Admin page. */
+  isAdmin: boolean;
+  /** An admin suspended this account. */
+  suspended: boolean;
 }
 
 export function planInfo(plan: PlanName, messages = 0, aiTokens = 0, aiCost = 0, ready = true): PlanInfo {
-  return { plan, limits: PLAN_LIMITS[plan], messages, aiTokens, aiCost, aiResetsAt: nextUtcMidnight(), messagesResetAt: nextMonthStart(), ready };
+  return { plan, limits: PLAN_LIMITS[plan], messages, aiTokens, aiCost, aiResetsAt: nextUtcMidnight(), messagesResetAt: nextMonthStart(), ready,
+    proUntil: null, isAdmin: false, suspended: false };
 }
+
+/** "₱1,990" */
+export function money(amount: number, currency = 'PHP'): string {
+  const sym = currency === 'PHP' ? '₱' : currency === 'USD' ? '$' : currency + ' ';
+  return sym + amount.toLocaleString('en-PH', { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+/** "1 month", "12 months" */
+export const monthsLabel = (m: number) => m === 12 ? '1 year' : m + (m === 1 ? ' month' : ' months');
 
 export function nextUtcMidnight(now = Date.now()): number {
   const d = new Date(now);

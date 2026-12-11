@@ -40,16 +40,27 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** "Deleted the device" → "delete the device" */
 const presentLabel = (name: string) => { const [w, ...rest] = stepLabel(name).split(' '); return [PRESENT[w] ?? w.toLowerCase(), ...rest].join(' '); };
 
-/** Escapes, then **bold**, `code` and line breaks. */
+/** Markdown tables ("| a | b |" lines with a "|---|" line) → <table>. Input is already escaped. */
+function tables(s: string): string {
+  return s.replace(/(^\|.*\|[ \t]*\n\|[ :\-|]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*)/gm, (block) => {
+    const rows = block.trim().split('\n').map((r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+    const [head, , ...body] = rows;
+    return '<table><thead><tr>' + head.map((c) => `<th>${c}</th>`).join('') + '</tr></thead><tbody>'
+      + body.map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+  });
+}
+
+/** Escapes, then tables, **bold**, `code` and line breaks. */
 function format(text: string): string {
   const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return esc
+  return tables(esc)
     .replace(/```[a-z]*\n?([\s\S]*?)```/g, (_m, c) => `<pre>${c}</pre>`)
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
     .replace(/^[-*] /gm, '• ')
-    .replace(/\n/g, '<br>');
+    .replace(/\n/g, '<br>')
+    .replace(/(<\/?(?:table|thead|tbody|tr)>)<br>/g, '$1');
 }
 
 @Component({
@@ -165,6 +176,9 @@ function format(text: string): string {
     .confirm { display: flex; gap: 12px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px;
       border: 1px solid color-mix(in srgb, var(--c-warning) 55%, var(--border)); background: color-mix(in srgb, var(--c-warning) 8%, var(--surface)); }
     .confirm b { display: flex; gap: 6px; align-items: center; }
+    .msg.ai ::ng-deep table { border-collapse: collapse; margin: 6px 0; font-size: 13px; display: block; overflow-x: auto; max-width: 100%; }
+    .msg.ai ::ng-deep :is(th, td) { border: 1px solid var(--border); padding: 4px 10px; text-align: left; white-space: nowrap; }
+    .msg.ai ::ng-deep th { background: color-mix(in srgb, var(--text) 6%, transparent); font-weight: 700; }
     .confirm pre { margin: 6px 0; font-size: 12px; white-space: pre-wrap; color: var(--text-muted); }
     .thinking { color: var(--text-muted); align-items: center; }
     .dots { display: inline-flex; gap: 3px; margin-right: 4px; }

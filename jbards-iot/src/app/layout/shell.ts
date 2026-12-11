@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/services/auth';
+import { BillingService } from '../core/services/billing';
+import { ToastService } from '../core/services/toast';
 import { IotStore } from '../core/services/iot-store';
 import { ThemeService } from '../core/services/theme';
 import { Icon } from '../shared/icon';
@@ -34,11 +36,22 @@ import { CommandPalette } from './command-palette';
               @if (item.path === '/agent' && !store.isPro()) { <em class="pro">PRO</em> }
             </a>
           }
+          <div class="nav-label">Account</div>
+          <a routerLink="/upgrade" routerLinkActive="active" (click)="navOpen.set(false)">
+            <jb-icon name="crown" /> <span>{{ store.isPro() ? 'Plan & billing' : 'Upgrade to Pro' }}</span>
+            @if (billing.pending()) { <em class="wait" title="Payment waiting for review">PENDING</em> }
+          </a>
+          @if (store.plan()?.isAdmin) {
+            <a routerLink="/admin" routerLinkActive="active" (click)="navOpen.set(false)">
+              <jb-icon name="shield" /> <span>Admin</span>
+              @if (billing.adminPending()) { <em class="count" title="Payments to review">{{ billing.adminPending() }}</em> }
+            </a>
+          }
         </nav>
 
         <div class="sys card">
           <div class="row"><span class="eyebrow">System</span><span class="spacer"></span>
-            @if (store.plan(); as p) { <a class="badge plan" [class.pro]="p.plan === 'pro'" routerLink="/settings" fragment="plan" title="Your plan and usage">{{ p.plan === 'pro' ? 'Pro' : 'Free' }}</a> }
+            @if (store.plan(); as p) { <a class="badge plan" [class.pro]="p.plan === 'pro'" routerLink="/upgrade" title="Your plan">{{ p.plan === 'pro' ? 'Pro' : 'Free' }}</a> }
             <span class="badge" [class.success]="store.mode === 'supabase'" [class.info]="store.mode === 'demo'">{{ store.mode === 'demo' ? 'Demo' : 'Live' }}</span>
           </div>
           <div class="meter">
@@ -90,6 +103,8 @@ import { CommandPalette } from './command-palette';
 export class Shell {
   protected readonly store = inject(IotStore);
   protected readonly auth = inject(AuthService);
+  protected readonly billing = inject(BillingService);
+  private readonly toast = inject(ToastService);
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
 
@@ -111,7 +126,24 @@ export class Shell {
   protected readonly healthPct = computed(() =>
     this.store.devices().length ? (this.store.onlineCount() / this.store.devices().length) * 100 : 0);
 
-  constructor() { this.store.init(); }
+  constructor() {
+    this.store.init();
+    // Live payment status (and, for admins, payments waiting for review).
+    effect(() => {
+      const u = this.auth.user();
+      untracked(() => (u ? this.billing.start(u.id) : this.billing.stop()));
+    });
+    effect(() => {
+      const p = this.store.plan();
+      untracked(() => {
+        if (p?.isAdmin) this.billing.refreshAdminPending();
+        if (p?.suspended) {
+          this.toast.error('Account suspended', 'Please contact the JBards IoT team.');
+          this.auth.signOut().then(() => this.router.navigateByUrl('/login'));
+        }
+      });
+    });
+  }
 
   protected onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.paletteOpen.update((v) => !v); }

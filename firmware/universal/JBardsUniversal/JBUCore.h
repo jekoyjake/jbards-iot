@@ -235,6 +235,8 @@ class Module {
   Recv recv[12]; uint8_t nRecv = 0;               // link: remote V → local V
   QueueHandle_t q = nullptr;
   bool ok = false;
+  /** In onInput(): the value came with the first sync after a restart (the stored one, not a new write). */
+  bool inputIsOld = false;
 
   virtual ~Module() {}
   /** Settings from the setup JSON. false = this module can't run (the reason was logged). */
@@ -253,6 +255,8 @@ class Module {
   }
   /** Serial modules run in a task of their own (they wait for replies). */
   virtual bool ownTask() const { return false; }
+  /** Stack of the module's own task (bytes). */
+  virtual uint32_t stackSize() const { return 6144; }
   /** Sends the datastreams in `share` to other boards when they change (radio links). */
   virtual bool sharesValues() const { return false; }
   /** {V2} in this module's commands becomes a hex byte ("1A") instead of "26". */
@@ -260,7 +264,7 @@ class Module {
 
   void dispatch(const ModCmd& c) {
     if (!strcmp(c.cmd, "con")) console(c.text);
-    else if (!strcmp(c.cmd, "in")) onInput(c.to, c.text);
+    else if (!strcmp(c.cmd, "in")) { inputIsOld = c.reg == 1; onInput(c.to, c.text); inputIsOld = false; }
     else if (!strcmp(c.cmd, "share")) onShare((uint8_t)c.reg, c.x);
     else command(c);
   }

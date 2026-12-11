@@ -3,7 +3,7 @@ import { Datastream, Device, Template, Widget } from '../../core/models';
 import { IotStore } from '../../core/services/iot-store';
 import { Gauge, Sparkline } from '../../shared/charts';
 import { Icon } from '../../shared/icon';
-import { ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
+import { CameraWidget, ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
 
 /**
  * Renders one dashboard widget bound to a device's datastream.
@@ -11,7 +11,7 @@ import { ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
  */
 @Component({
   selector: 'jb-widget',
-  imports: [Gauge, Sparkline, Icon, ChartWidget, MapWidget, TerminalWidget],
+  imports: [Gauge, Sparkline, Icon, ChartWidget, MapWidget, TerminalWidget, CameraWidget],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'card hud', '[class.preview]': 'preview()', '[style.--accent]': 'accent()' },
   template: `
@@ -105,6 +105,9 @@ import { ChartWidget, MapWidget, TerminalWidget } from './widget-parts';
             </div>
             <div class="mono text-xs faint">X {{ joy().x }} · Y {{ joy().y }}</div>
           </div>
+        }
+        @case ('camera') {
+          <jb-camera-widget class="fill" [device]="device()" [pins]="widget().pins ?? []" [preview]="preview()" />
         }
         @case ('map') {
           <jb-map-widget class="fill" [device]="device()" [pin]="widget().pin" />

@@ -163,6 +163,10 @@ class JBardsIoT {
   void setSyncInterval(uint32_t ms) { _syncInterval = ms; }
 
   bool connected() const { return _state == JBState::Online; }
+  /** Advanced (camera uploads): this board's device token, the server URL and its public key. Empty until registered. */
+  const String& deviceToken() const { return _token; }
+  const String& serverUrl() const { return _url; }
+  const String& publicKey() const { return _key; }
   JBState state() const { return _state; }
   /** Last value known for a pin (from app or own writes). */
   String lastValue(uint8_t pin) const { return pin < JB_MAX_PINS ? _last[pin] : String(); }

@@ -89,6 +89,15 @@ const CLEAR: ModCommand = { cmd: 'clear', label: 'Clear', verb: 'Clear', arg: 'n
 const SEND_TEXT: ModCommand = { cmd: 'send', label: 'Send a message', verb: 'Send through', arg: 'text', hint: 'Boards in the group get it as a message' };
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
+/* ---------------- Camera boards (fixed pins, for the camera module) ---------------- */
+export const CAMERA_BOARDS = [
+  { value: 'aithinker', label: 'ESP32-CAM (AI-Thinker)', chip: 'ESP32', gpios: [0, 5, 18, 19, 21, 22, 23, 25, 26, 27, 32, 34, 35, 36, 39] },
+  { value: 'wrover', label: 'ESP32-WROVER-KIT / M5 camera (WROVER pins)', chip: 'ESP32', gpios: [4, 5, 18, 19, 21, 22, 23, 25, 26, 27, 34, 35, 36, 39] },
+  { value: 's3eye', label: 'ESP32-S3-EYE / Freenove ESP32-S3 CAM', chip: 'ESP32-S3', gpios: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18] },
+  { value: 'xiaos3', label: 'Seeed XIAO ESP32S3 Sense', chip: 'ESP32-S3', gpios: [10, 11, 12, 13, 14, 15, 16, 17, 18, 38, 39, 40, 47, 48] },
+];
+export const cameraBoard = (m: IoModule) => CAMERA_BOARDS.find((b) => b.value === m.opt?.['board']) ?? CAMERA_BOARDS[0];
+
 /* ---------------- Motors & robots: one "drive" module for any driver and wheel layout ---------------- */
 export const MOTOR_DRIVERS = [
   { value: 'l298n', label: 'L298N', style: 'inen' },
@@ -381,6 +390,27 @@ export const MODULES: ModuleDef[] = [
     commands: [{ cmd: 'log', label: 'Write a row now', verb: 'Write a row to', arg: 'none' }, { cmd: 'note', label: 'Write a note', verb: 'Write a note to', arg: 'text' }],
     wiring: [...SPI_WIRING, 'Card: FAT32, up to 32 GB'] },
 
+  /* ---------------- Camera ---------------- */
+  { type: 'camera', label: 'Camera (ESP32-CAM, ESP32-S3 camera boards)', short: 'Camera', group: 'Camera', bus: 'pins', icon: 'camera',
+    hint: 'Photos from the app, Logic or Automations, and live view',
+    events: '"photo sent" after each photo',
+    options: [
+      { key: 'board', label: 'Camera board', type: 'select', def: 'aithinker', choices: CAMERA_BOARDS.map((b) => ({ value: b.value, label: b.label })) },
+      { key: 'size', label: 'Picture size', type: 'select', def: 'vga', choices: [{ value: 'qvga', label: '320 × 240 (fastest live view)' }, { value: 'vga', label: '640 × 480' },
+        { value: 'svga', label: '800 × 600' }, { value: 'xga', label: '1024 × 768' }, { value: 'hd', label: '1280 × 720' }, { value: 'uxga', label: '1600 × 1200 (slow)' }],
+        hint: 'Bigger pictures make live view slower. Boards without PSRAM stop at 640 × 480.' },
+      { key: 'quality', label: 'JPEG quality (lower = sharper)', type: 'number', def: 12, min: 6, max: 40, hint: '10–15 is a good balance. A picture must stay under 600 KB.' },
+      { key: 'flip', label: 'Upside down', type: 'bool', def: false },
+      { key: 'mirror', label: 'Mirror', type: 'bool', def: false },
+    ],
+    inputs: [{ key: 'shot', label: 'Take photo (written by the camera widget, Automations)', dataType: 'int', decimals: 0, min: 0, max: 1000000, auto: true },
+      { key: 'live', label: 'Live view (the camera widget keeps it on)', dataType: 'int', decimals: 0, min: 0, max: 1000000, auto: true }],
+    commands: [{ cmd: 'photo', label: 'Take photo', verb: 'Take a photo with', arg: 'none', hint: 'Sent to the camera widget. Free: 100 a day, kept 1 day. Pro: 2,000 a day, kept 30 days.' }],
+    wiring: ['Camera ribbon cable: lift the black latch, push the cable in (contacts down on ESP32-CAM), close the latch',
+      'Power: 5V and GND (a weak USB port makes the camera reset)', 'ESP32-CAM has no USB: install with a USB-TTL adapter or the ESP32-CAM-MB board',
+      'Free pins on ESP32-CAM: GPIO 2, 12, 13, 14, 15 (and 4, the flash LED)'],
+    power: '5 V that can give 500 mA. The camera and WiFi together pull a lot at once.' },
+
   /* ---------------- Wireless ---------------- */
   { type: 'espnow', label: 'ESP-NOW (board to board)', short: 'ESP-NOW', group: 'Wireless', bus: 'radio', icon: 'wifi', hint: 'Boards talk directly, no router or internet, ~100 m',
     link: true, events: 'messages from other boards in the group', commands: [SEND_TEXT],
@@ -419,10 +449,10 @@ export const MODULES: ModuleDef[] = [
     commands: [{ cmd: 'send', label: 'Send bytes', verb: 'Send to', arg: 'text', hint: 'Hex bytes like 9F 00 00, with {V2} values' }], wiring: SPI_WIRING },
 ];
 
-export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Motors & robots', 'Phone & storage', 'Wireless', 'Custom'];
+export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Motors & robots', 'Phone & storage', 'Camera', 'Wireless', 'Custom'];
 export const GROUP_COLOR: Record<string, string> = {
   'Displays': '#60a5fa', 'Climate & air': '#f472b6', 'Light & distance': '#facc15', 'Motion & position': '#2dd4bf', 'Power & weight': '#fb923c',
-  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Motors & robots': '#fb7185', 'Phone & storage': '#f87171', 'Wireless': '#a5b4fc', 'Custom': '#e2e8f0',
+  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Motors & robots': '#fb7185', 'Phone & storage': '#f87171', 'Camera': '#a3e635', 'Wireless': '#a5b4fc', 'Custom': '#e2e8f0',
 };
 const BY_TYPE = new Map(MODULES.map((d) => [d.type, d]));
 const UNKNOWN: ModuleDef = { type: '?', label: 'Unknown module', short: '?', group: 'Custom', bus: 'pins', icon: 'alert', hint: 'Not known by this app version' };
@@ -459,6 +489,7 @@ export function moduleGpios(io: IoConfig, m: IoModule): { gpio: number; role: st
     if (g !== undefined && g >= 0) out.push({ gpio: g, role: p.label.split(' (')[0], shared: false });
   }
   if (m.type === 'custom_uart' && m.de !== undefined) out.push({ gpio: m.de, role: 'DE', shared: false });
+  if (m.type === 'camera') for (const g of cameraBoard(m).gpios) out.push({ gpio: g, role: 'Camera', shared: false });
   if (d.bus === 'i2c' && io.i2c) out.push({ gpio: io.i2c.sda, role: 'SDA', shared: true }, { gpio: io.i2c.scl, role: 'SCL', shared: true });
   if (d.bus === 'spi' && io.spi) out.push({ gpio: io.spi.sck, role: 'SCK', shared: true }, { gpio: io.spi.miso, role: 'MISO', shared: true }, { gpio: io.spi.mosi, role: 'MOSI', shared: true });
   return out;

@@ -1,9 +1,9 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import {
-  AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
+  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
 } from '../models';
 import { IotBackend, LiveChange, SupabaseSettings } from './backend';
-import { PLAN_LIMITS, PlanInfo, planInfo } from '../plans';
+import { PLAN_LIMITS, PlanInfo, planInfo, PlanName } from '../plans';
 
 /* ---------- row <-> model mappers (DB is snake_case) ---------- */
 type Row = Record<string, any>;
@@ -51,6 +51,27 @@ function friendlyAuthError(msg: string): string {
   if (m.includes('password should be')) return 'Choose a longer password (at least 6 characters).';
   return msg;
 }
+
+const toPayment = (r: Row): Payment => ({
+  id: r['id'], ownerId: r['owner_id'], method: r['method'], months: r['months'], amount: Number(r['amount']), currency: r['currency'] ?? 'PHP',
+  reference: r['reference'], proofPath: r['proof_path'], status: r['status'], note: r['note'] ?? null, createdAt: r['created_at'],
+  reviewedAt: r['reviewed_at'] ?? null, proUntil: r['pro_until'] ?? null,
+  ...(r['email'] !== undefined ? { email: r['email'], displayName: r['display_name'] ?? null } : {}),
+});
+const toAdminUser = (r: Row): AdminUser => ({
+  id: r['id'], email: r['email'], displayName: r['display_name'] ?? null, plan: r['plan'] === 'pro' ? 'pro' : 'free', proUntil: r['pro_until'] ?? null,
+  isAdmin: !!r['is_admin'], suspended: !!r['suspended'], createdAt: r['created_at'], lastSignInAt: r['last_sign_in_at'] ?? null,
+  projects: Number(r['projects'] ?? 0), devices: Number(r['devices'] ?? 0), messages: Number(r['messages'] ?? 0), paid: Number(r['paid'] ?? 0),
+});
+/** Clear words for "the server needs database update 0011". */
+const needsBilling = (m: string) => /jb_billing|jb_payments|jb_submit_payment|jb_admin|jb_review|schema cache|does not exist|Bucket not found/i.test(m)
+  ? 'Payments are not set up on the server yet (database update 0011: supabase db push).' : m;
+async function rpc<T>(sb: SupabaseClient, fn: string, args?: Row): Promise<T> {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(needsBilling(error.message));
+  return data as T;
+}
+const ext = (f: File) => (f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg');
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -212,7 +233,10 @@ export class SupabaseBackend implements IotBackend {
     if (error || !data) return planInfo('free', 0, 0, 0, false);   // database without migration 0009: nothing limited
     const r = data as Row;
     const plan = r['plan'] === 'pro' ? 'pro' : 'free';
-    return { ...planInfo(plan, Number(r['messages'] ?? 0), Number(r['ai_tokens'] ?? 0), Number(r['ai_cost'] ?? 0)), limits: {
+    return { ...planInfo(plan, Number(r['messages'] ?? 0), Number(r['ai_tokens'] ?? 0), Number(r['ai_cost'] ?? 0)),
+      proUntil: plan === 'pro' && r['pro_until'] ? Date.parse(r['pro_until']) : null,
+      isAdmin: !!r['is_admin'], suspended: !!r['suspended'],
+      limits: {
       datastreams: r['limits']?.['datastreams'] ?? null,
       messages: Number(r['limits']?.['messages'] ?? PLAN_LIMITS[plan].messages),
       aiTokens: Number(r['limits']?.['ai_tokens'] ?? PLAN_LIMITS[plan].aiTokens),
@@ -229,7 +253,8 @@ export class SupabaseBackend implements IotBackend {
     if (res.status === 404) throw new Error('The AI agent is not installed on the server yet. The owner must run: supabase functions deploy agent-chat');
 
     // An older server answers with one JSON object instead of a live stream.
-    if (!(res.headers.get('content-type') ?? '').includes('ndjson') || !res.body) {
+    const type = res.headers.get('content-type') ?? '';
+    if (!(type.includes('ndjson') || type.includes('event-stream')) || !res.body) {
       const b = await res.json().catch(() => null);
       if (!res.ok || !b || b.error) throw new Error(b?.error ?? `Server error (HTTP ${res.status})`);
       return b as AgentReply;
@@ -241,7 +266,8 @@ export class SupabaseBackend implements IotBackend {
     let buf = '';
     let done: { status: number; body: AgentReply & { error?: string } } | null = null;
     const line = (l: string) => {
-      if (!l.trim()) return;
+      if (l.startsWith('data:')) l = l.slice(5);       // server-sent events; older servers send bare JSON lines
+      if (!l.trim() || l.startsWith(':')) return;
       let ev: { type?: string; message?: AgentMessage; status?: number; body?: AgentReply & { error?: string } };
       try { ev = JSON.parse(l); } catch { return; }
       if (ev.type === 'message' && ev.message) onMessage?.(ev.message);
@@ -262,4 +288,118 @@ export class SupabaseBackend implements IotBackend {
     if (fin.status !== 200 || fin.body?.error) throw new Error(fin.body?.error ?? `Server error (HTTP ${fin.status})`);
     return fin.body;
   }
+
+  /* ---------- paying for Pro ---------- */
+  async getBilling(): Promise<BillingSettings> {
+    const { data, error } = await this.sb.from('jb_billing').select('*').eq('id', 1).maybeSingle();
+    if (error || !data) throw new Error(needsBilling(error?.message ?? 'jb_billing'));
+    return { currency: data.currency ?? 'PHP', prices: data.prices ?? [], methods: data.methods ?? [] };
+  }
+  async myPayments() {
+    const { data: s } = await this.sb.auth.getSession();
+    const { data, error } = await this.sb.from('jb_payments').select('*').eq('owner_id', s.session?.user.id ?? '').order('created_at', { ascending: false }).limit(50);
+    if (error) throw new Error(needsBilling(error.message));
+    return (data ?? []).map(toPayment);
+  }
+  async uploadProof(file: File) {
+    const { data: s } = await this.sb.auth.getSession();
+    const uid = s.session?.user.id;
+    if (!uid) throw new Error('Please sign in again.');
+    const path = `${uid}/${Date.now()}.${ext(file)}`;
+    const { error } = await this.sb.storage.from('payment-proofs').upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
+    if (error) throw new Error(needsBilling(error.message));
+    return path;
+  }
+  async submitPayment(req: PaymentRequest) {
+    return toPayment(await rpc<Row>(this.sb, 'jb_submit_payment', { p_method: req.method, p_months: req.months, p_reference: req.reference, p_proof_path: req.proofPath }));
+  }
+  async cancelPayment(id: string) { await rpc(this.sb, 'jb_cancel_payment', { p_id: id }); }
+  async proofUrl(path: string) {
+    const { data, error } = await this.sb.storage.from('payment-proofs').createSignedUrl(path, 600);
+    if (error || !data) throw new Error(error?.message ?? 'Could not open the picture.');
+    return data.signedUrl;
+  }
+  watchPayments(cb: (p: Payment) => void) {
+    const ch = this.sb.channel('jb-payments')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'jb_payments' }, (p) => { if (p.new && (p.new as Row)['id']) cb(toPayment(p.new as Row)); })
+      .subscribe();
+    return () => { this.sb.removeChannel(ch); };
+  }
+
+  /* ---------- admins ---------- */
+  async adminStats(): Promise<AdminStats> {
+    const r = await rpc<Row>(this.sb, 'jb_admin_stats');
+    return { users: Number(r['users']), newUsers7d: Number(r['new_users_7d']), pro: Number(r['pro']), pending: Number(r['pending']),
+      revenueMonth: Number(r['revenue_month']), revenueTotal: Number(r['revenue_total']), devices: Number(r['devices']), online: Number(r['online']) };
+  }
+  async adminPayments(status?: PaymentStatus) {
+    return (await rpc<Row[]>(this.sb, 'jb_admin_payments', { p_status: status ?? null, p_limit: 200 })).map(toPayment);
+  }
+  async reviewPayment(id: string, approve: boolean, note?: string) {
+    await rpc(this.sb, 'jb_review_payment', { p_id: id, p_approve: approve, p_note: note ?? null });
+  }
+  async adminUsers(search?: string) {
+    return (await rpc<Row[]>(this.sb, 'jb_admin_users', { p_search: search ?? null, p_limit: 500 })).map(toAdminUser);
+  }
+  async adminSetPlan(userId: string, plan: PlanName, months: number | null) {
+    await rpc(this.sb, 'jb_admin_set_plan', { p_user: userId, p_plan: plan, p_months: months });
+  }
+  async adminSuspend(userId: string, on: boolean) { await rpc(this.sb, 'jb_admin_suspend', { p_user: userId, p_on: on }); }
+  async saveBilling(b: BillingSettings) { await rpc(this.sb, 'jb_admin_save_billing', { p_prices: b.prices, p_methods: b.methods }); }
+  async uploadQr(file: File) {
+    const path = `qr/${Date.now()}.${ext(file)}`;
+    const { error } = await this.sb.storage.from('billing').upload(path, file, { contentType: file.type || 'image/png' });
+    if (error) throw new Error(needsBilling(error.message));
+    return this.sb.storage.from('billing').getPublicUrl(path).data.publicUrl;
+  }
+  /* ---------- camera ---------- */
+  async listPhotos(deviceId: string, limit = 24) {
+    const { data, error } = await this.sb.from('jb_photos').select('*').eq('device_id', deviceId).order('created_at', { ascending: false }).limit(limit);
+    if (error) throw new Error(needsCamera(error.message));
+    return (data ?? []).map(toPhoto);
+  }
+  async photoUrl(path: string) {
+    const { data, error } = await this.sb.storage.from('camera').createSignedUrl(path, 3600);
+    if (error || !data) throw new Error(error?.message ?? 'Could not open the photo.');
+    return data.signedUrl;
+  }
+  async deletePhoto(id: string) {
+    const path = await rpc<string>(this.sb, 'jb_delete_photo', { p_id: Number(id) });
+    await this.sb.storage.from('camera').remove([path]);
+  }
+  async liveFrame(deviceId: string) {
+    const { data: row } = await this.sb.from('jb_cam_live').select('path').eq('device_id', deviceId).maybeSingle();
+    if (!row) return null;
+    const { data, error } = await this.sb.storage.from('camera').download(String(row["path"]));
+    if (error || !data) return null;
+    return URL.createObjectURL(data);
+  }
+  watchCamera(deviceId: string, onPhoto: (p: Photo) => void, onLive: (seq: number) => void) {
+    let lastSeq = -1;   // the row also changes while a picture uploads: only a new seq means a new picture
+    const ch = this.sb.channel('jb-cam-' + deviceId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'jb_photos', filter: `device_id=eq.${deviceId}` }, (p) => onPhoto(toPhoto(p.new as Row)))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'jb_cam_live', filter: `device_id=eq.${deviceId}` }, (p) => {
+        const r = p.new as Row;
+        if (!r || r['seq'] === undefined || Number(r['seq']) === lastSeq || Number(r['seq']) === 0) return;
+        lastSeq = Number(r['seq']);
+        onLive(lastSeq);
+      })
+      .subscribe();
+    return () => { this.sb.removeChannel(ch); };
+  }
+
+  async adminLog(): Promise<AdminLogEntry[]> {
+    const { data, error } = await this.sb.from('jb_admin_log').select('*').order('id', { ascending: false }).limit(200);
+    if (error) throw new Error(needsBilling(error.message));
+    return (data ?? []).map((r: Row) => ({ id: r['id'], action: r['action'], targetId: r['target_id'] ?? null, detail: r['detail'] ?? '', createdAt: r['created_at'] }));
+  }
+}
+
+function toPhoto(r: Row): Photo {
+  return { id: String(r['id']), deviceId: r['device_id'] ?? null, path: r['path'], bytes: Number(r['bytes'] ?? 0), reason: r['reason'] ?? null,
+    createdAt: r['created_at'], expiresAt: r['expires_at'] };
+}
+/** A friendly message when the camera tables aren't on the server yet. */
+function needsCamera(msg: string) {
+  return /jb_photos|jb_cam_live|schema cache|does not exist/.test(msg) ? 'The server needs database update 0012 (camera): run "supabase db push".' : msg;
 }

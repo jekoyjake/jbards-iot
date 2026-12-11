@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { PRO_MODULES } from '../../core/plans';
 import { IotStore } from '../../core/services/iot-store';
 import { Datastream, HARDWARE, IoConfig, IoMode, IoModule, IoPin, Template, WIDGET_CATALOG, WidgetType } from '../../core/models';
-import { IO_MODES, boardLayout, chipPins, ioMode, isDht, isSensor, pinCaps, pinsVerified } from '../../core/esp32-pins';
-import { ModuleDef, hex2, moduleColor, moduleDef, moduleGpios, moduleName, moduleSpec, nextModuleId } from '../../core/modules-catalog';
+import { IO_MODES, UNO_MODULES, UNO_PWM, UNO_R4, boardLayout, chipPins, ioMode, isDht, isSensor, pinCaps, pinsVerified } from '../../core/esp32-pins';
+import { ModuleDef, cameraBoard, hex2, moduleColor, moduleDef, moduleGpios, moduleName, moduleSpec, nextModuleId } from '../../core/modules-catalog';
 import { Icon } from '../../shared/icon';
 import { findSlot } from '../widgets/dashboard-grid';
 import { BoardView, PinUse } from './board-view';
@@ -62,8 +62,8 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
     @let t = template();
     @if (!isEsp32()) {
       <div class="card notice"><jb-icon name="alert" [size]="18" />
-        <div><b>Pin setup needs an ESP32 board running the JBards firmware.</b>
-          <p class="text-sm muted">This project is set to {{ t.hardware }}. Pick your ESP32 chip below to use it; boards with your own code keep working as they are.</p></div></div>
+        <div><b>Pin setup needs an ESP32 or an Arduino UNO R4 WiFi running the JBards firmware.</b>
+          <p class="text-sm muted">This project is set to {{ t.hardware }}. Pick your board below to use it; boards with your own code keep working as they are.</p></div></div>
     }
     @if (missingControls().length) {
       <div class="card notice ctl"><jb-icon name="grid" [size]="18" />
@@ -130,15 +130,25 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
             @if (!isEsp32()) { <option selected disabled>Choose…</option> }
             @for (h of chips; track h) { <option [value]="h" [selected]="h === t.hardware">{{ h }}</option> }
           </select></label>
+        @if (!isUno()) {
         <label class="field"><span class="label">Status LED <small class="faint">(blinks while connecting)</small></span>
           <select class="input" (change)="setBoard('led', $any($event.target).value)" aria-label="Status LED">
             <option value="" [selected]="io().led === undefined">None</option>
             @for (g of chip().gpios; track g) { <option [value]="g" [selected]="io().led === g">{{ gpioLabel(g) }}</option> }
           </select></label>
+        @if (t.hardware === 'ESP32-CAM') {
+          <p class="text-sm muted">ESP32-CAM has no setup button (IO0 is the camera clock). The setup hotspot opens by itself when the saved WiFi stops working.</p>
+        } @else {
         <label class="field"><span class="label">Setup button <small class="faint">(hold 5 s for WiFi setup)</small></span>
           <select class="input" (change)="setBoard('button', $any($event.target).value)" aria-label="Setup button">
             @for (g of chip().gpios; track g) { <option [value]="g" [selected]="(io().button ?? chip().boot) === g">GPIO {{ g }}{{ g === chip().boot ? ' (BOOT)' : '' }}</option> }
           </select></label>
+        }
+        } @else {
+          <p class="text-sm muted">UNO R4 WiFi light firmware: pins, Logic (up to 16 rules) and the LCD, OLED, HC-SR04 and buzzer modules.
+            Pin names are the ones printed on the board (D2–D13, A0–A5).</p>
+          @if (unoSize() > 4000) { <p class="text-sm warn"><jb-icon name="alert" [size]="14" /> This setup is big for the UNO R4's memory ({{ unoSize() }} of 4000 letters): remove some rules or long texts.</p> }
+        }
       </div>
       @if (isEsp32() && !verified()) { <p class="text-sm warn"><jb-icon name="alert" [size]="14" /> Check your board's pinout: JBards IoT doesn't know which {{ t.hardware }} pins are reserved yet.</p> }
 
@@ -152,7 +162,7 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
               <span><b class="bang">!</b> boot pin, take care</span>
             </div>
             @if (offBoard().length) {
-              <p class="text-sm warn"><jb-icon name="alert" [size]="14" /> {{ offBoard().join(', ') }} {{ offBoard().length === 1 ? "isn't" : "aren't" }} on this board drawing: see Table view.</p>
+              <p class="text-sm warn"><jb-icon name="alert" [size]="14" /> {{ offBoard().join(', ') }} {{ offBoard().length === 1 ? "isn't" : "aren't" }} {{ isUno() ? 'on the UNO R4 (left from the old board): pick a D or A pin for them in Table view.' : 'on this board drawing: see Table view.' }}</p>
             }
           </div>
 
@@ -400,7 +410,7 @@ export class HardwarePanel {
   readonly edit = output<(t: Template) => void>();
 
   protected readonly modes = IO_MODES;
-  protected readonly chips = HARDWARE.filter((h) => h.startsWith('ESP32'));
+  protected readonly chips = HARDWARE.filter((h) => h.startsWith('ESP32') || h === UNO_R4);
   protected readonly isDht = isDht;
   protected readonly isSensor = isSensor;
   protected readonly KIND = KIND;
@@ -419,7 +429,11 @@ export class HardwarePanel {
   protected readonly picker = signal<{ pin: number | null } | null>(null);
   protected readonly justAdded = signal<string | null>(null);
 
-  protected readonly isEsp32 = computed(() => this.template().hardware.startsWith('ESP32'));
+  /** Boards that run a JBards firmware (ESP32 family, and the UNO R4 WiFi light firmware). */
+  protected readonly isEsp32 = computed(() => this.template().hardware.startsWith('ESP32') || this.isUno());
+  protected readonly isUno = computed(() => this.template().hardware === UNO_R4);
+  /** Size of the setup the UNO R4 downloads (its 32 KB of RAM must hold it while it reads it). */
+  protected readonly unoSize = computed(() => (this.isUno() ? JSON.stringify(this.io()).length : 0));
   protected readonly chip = computed(() => chipPins(this.template().hardware));
   protected readonly layout = computed(() => boardLayout(this.template().hardware));
   protected readonly verified = computed(() => pinsVerified(this.template().hardware));
@@ -449,7 +463,7 @@ export class HardwarePanel {
     const t = this.template();
     const map = new Map<number, PinUse>();
     const io = this.io();
-    if (io.led !== undefined) map.set(io.led, { label: 'Status LED', color: KIND.led.color });
+    if (io.led !== undefined && !this.isUno()) map.set(io.led, { label: 'Status LED', color: KIND.led.color });   // the UNO firmware has no status LED
     if (this.usesI2c() && io.i2c) {
       map.set(io.i2c.sda, { label: 'I2C SDA', color: BUS_COLOR.i2c });
       map.set(io.i2c.scl, { label: 'I2C SCL', color: BUS_COLOR.i2c });
@@ -473,7 +487,9 @@ export class HardwarePanel {
   /** Configured GPIOs that the board drawing doesn't show (e.g. GPIO 0 on a DevKit V1). */
   protected readonly offBoard = computed(() => {
     const shown = new Set([...this.layout().left, ...this.layout().right].map((s) => s.g));
-    return [...this.uses().keys()].filter((g) => !shown.has(g)).sort((a, b) => a - b).map((g) => 'GPIO ' + g);
+    // A camera's own pins sit under the camera, not on the header.
+    const cam = new Set(this.modules().filter((m) => m.type === 'camera').flatMap((m) => cameraBoard(m).gpios));
+    return [...this.uses().keys()].filter((g) => !shown.has(g) && !cam.has(g)).sort((a, b) => a - b).map((g) => 'GPIO ' + g);
   });
 
   /** Pin lists for module settings: every GPIO, with what already uses it. */
@@ -487,13 +503,15 @@ export class HardwarePanel {
       const out: string[] = [];
       if (pins.some((q, j) => j !== i && q.gpio === p.gpio)) out.push('GPIO used twice');
       if (this.verified() && !chip.gpios.includes(p.gpio)) out.push(`Not a usable pin on ${this.template().hardware}`);
-      if (p.mode === 'analog' && chip.adc1 && !chip.adc1.includes(p.gpio)) out.push(`Can't read analog while WiFi is on: use ${chip.adc1Label}`);
+      if (p.mode === 'analog' && chip.adc1 && !chip.adc1.includes(p.gpio)) out.push(this.isUno() ? 'Analog works on A0–A5 only' : `Can't read analog while WiFi is on: use ${chip.adc1Label}`);
+      if (this.isUno() && p.mode === 'pwm' && !UNO_PWM.includes(p.gpio)) out.push('Dimming works on D3, D5, D6, D9, D10, D11 (marked ~)');
+      if (this.isUno() && p.mode === 'in' && p.pull === 'down') out.push('The UNO R4 has no pull-down: use pull-up (button to GND)');
       if (ioMode(p.mode).output && chip.inputOnly.includes(p.gpio)) out.push('This pin can only read, not drive outputs');
       if (io.led === p.gpio) out.push('Also set as the status LED');
       const mu = mods.get(p.gpio);
       if (mu) out.push(`Also used by ${mu.map((u) => `${moduleName(u.m)} (${u.role})`).join(', ')}`);
       if (p.mode === 'ds18b20' && NO_DS18B20.includes(this.template().hardware)) out.push(`DS18B20 isn't supported on ${this.template().hardware} yet`);
-      if (io.button !== undefined && io.button === p.gpio || io.button === undefined && chip.boot === p.gpio) {
+      if (!this.isUno() && (io.button !== undefined && io.button === p.gpio || io.button === undefined && chip.boot === p.gpio)) {
         if (p.mode !== 'in') out.push('Also the setup button');
       }
       if (!ds.some((d) => d.pin === p.v)) out.push(`Datastream V${p.v} doesn't exist`);
@@ -536,6 +554,15 @@ export class HardwarePanel {
     return mods.map((m) => {
       const d = moduleSpec(m), out: string[] = [];
       if (d.type === '?') return [`"${m.type}" isn't known by this app version`];
+      if (this.isUno() && !UNO_MODULES.has(m.type)) return ['The UNO R4 light firmware can\'t run this module: it needs an ESP32 board'];
+      if (this.isUno() && m.type === 'oled' && m.opt?.['chip'] === 'sh1106') out.push('The UNO R4 drives SSD1306 OLEDs only');
+      if (m.type === 'camera') {
+        const b = cameraBoard(m), chipName = t.hardware === 'ESP32-CAM' ? 'ESP32-CAM' : t.hardware;
+        const want = b.chip === 'ESP32' ? 'ESP32-CAM' : b.chip;
+        if (want !== chipName) out.push(`${b.label} needs a project set to ${want} (this one is ${t.hardware}). A camera is its own board: other boards reach it with Automations`);
+        if (mods.find((x) => x.type === 'camera') !== m) out.push('Only one camera per board');
+        for (const g of b.gpios) if (this.pins().some((q) => q.gpio === g)) out.push(`GPIO ${g} belongs to the camera: move that pin`);
+      }
       const own: number[] = [];
       for (const p of d.pins ?? []) {
         const g = m.pins?.[p.key];
@@ -655,6 +682,7 @@ export class HardwarePanel {
   protected gpioLabel(g: number) {
     const use = this.uses().get(g)?.label;
     const tag = use ?? pinCaps(this.chip(), g)[0];
+    if (this.isUno()) return `${this.boardLabel(g)}${tag && tag !== this.boardLabel(g) ? ' · ' + tag : ''}`;
     const bl = this.layout().exact ? this.boardLabel(g) : '';
     return `GPIO ${g}${bl && bl !== `D${g}` ? ` (${bl})` : ''}${tag ? ' · ' + tag : ''}`;
   }
@@ -710,6 +738,9 @@ export class HardwarePanel {
   /** Why a module can't be added from the catalog ("" = it can). */
   private readonly store = inject(IotStore);
   protected readonly pickerBlocked = (d: ModuleDef): string => {
+    if (this.isUno() && !UNO_MODULES.has(d.type)) return 'Needs an ESP32 board (the UNO R4 runs LCD, OLED, HC-SR04 and buzzer)';
+    if (d.type === 'camera' && !['ESP32-CAM', 'ESP32-S3'].includes(this.template().hardware))
+      return 'A camera is its own board: make a project for the ESP32-CAM. Other boards can ask it for a photo with an Automation';
     if (this.store.limited() && PRO_MODULES.has(d.type)) return 'Pro plan: upgrade to add this module';
     const chip = this.chip(), mods = this.modules();
     if (d.bus === 'uart' && mods.filter((m) => moduleDef(m.type).bus === 'uart').length >= (chip.uarts ?? 1)) {
@@ -857,6 +888,11 @@ export class HardwarePanel {
         if (!r.auto) continue;
         (m.in ??= {})[r.key] = addDatastream(t, r.label.split(' (')[0], { dataType: r.dataType ?? 'double', min: r.min, max: r.max, unit: r.unit, decimals: r.decimals, writable: true });
       }
+      // A camera gets its dashboard widget right away (photos and live view).
+      if (spec.type === 'camera' && !t.widgets.some((w) => w.type === 'camera')) {
+        const y = t.widgets.reduce((a, w) => Math.max(a, w.y + w.h), 0);
+        t.widgets.push({ id: crypto.randomUUID(), type: 'camera', title: 'Camera', pins: [m.in?.['shot'] ?? -1, m.in?.['live'] ?? -1], x: 0, y, w: 6, h: 6 });
+      }
     });
     this.justAdded.set(id);
     if (pin !== null) this.selected.set(pin);
@@ -905,7 +941,7 @@ export class HardwarePanel {
   private dropModule(io: IoConfig, t: Template, m: IoModule) {
     io.modules = (io.modules ?? []).filter((x) => x !== m);
     const d = moduleSpec(m);
-    const bases = [...(d.readings ?? []), ...(d.inputs ?? [])].map((r) => r.label).concat('Console', 'Reading', 'Message');
+    const bases = [...(d.readings ?? []), ...(d.inputs ?? [])].map((r) => r.label.split(' (')[0]).concat('Console', 'Reading', 'Message');
     const vs = [...Object.values(m.out ?? {}), ...Object.values(m.in ?? {}), m.con, ...(m.polls ?? []).map((p) => p.v), ...(m.listens ?? []).map((l) => l.v)];
     for (const v of vs) dropDsIfUnused(t, v, bases);
   }
@@ -929,7 +965,18 @@ export class HardwarePanel {
     });
   }
 
-  protected setChip(hardware: string) { this.selected.set(null); this.edit.emit((t) => (t.hardware = hardware)); }
+  protected setChip(hardware: string) {
+    this.selected.set(null);
+    this.edit.emit((t) => (t.hardware = hardware));
+    // A board without a camera of its own lets go of a camera (and its pins).
+    if (!['ESP32-CAM', 'ESP32-S3'].includes(hardware) && (this.io().modules ?? []).some((m) => m.type === 'camera'))
+      this.change((io, t) => {
+        t.widgets = t.widgets.filter((w) => w.type !== 'camera');
+        for (const m of (io.modules ?? []).filter((x) => x.type === 'camera')) this.dropModule(io, t, m);
+      });
+    // The ESP32-CAM's camera is part of the board: it comes with it (photos, live view, "Take photo" in Logic).
+    if (hardware === 'ESP32-CAM' && !(this.io().modules ?? []).some((m) => m.type === 'camera')) this.addModule('camera', null);
+  }
   protected setBoard(key: 'led' | 'button', value: string) {
     this.change((io) => { if (value === '') delete io[key]; else io[key] = +value; });
   }

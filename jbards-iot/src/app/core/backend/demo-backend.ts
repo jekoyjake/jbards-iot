@@ -1,5 +1,5 @@
 import {
-  AgentReply, AgentRequest, ApiToken, Automation, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
+  AdminLogEntry, AdminStats, AdminUser, AgentReply, AgentRequest, ApiToken, Automation, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
   generateToken, newApiToken, newAppId, newAppKey, uid,
 } from '../models';
 import { IotBackend, LiveChange } from './backend';
@@ -14,7 +14,21 @@ interface DemoDb {
   state: Record<string, Record<number, string>>;
   apiTokens?: ApiToken[];
   plan?: PlanName;
+  proUntil?: number | null;
+  billing?: BillingSettings;
+  payments?: Payment[];
+  adminLog?: AdminLogEntry[];
 }
+
+/** Demo payment accounts (not real: for trying the flow). */
+const DEMO_BILLING: BillingSettings = {
+  currency: 'PHP',
+  prices: [{ months: 1, amount: 199 }, { months: 3, amount: 549 }, { months: 12, amount: 1990 }],
+  methods: [
+    { id: 'gcash', name: 'GCash', accountName: 'JBards IT Solutions (demo)', number: '0917 000 0000', qrUrl: null, note: '', enabled: true },
+    { id: 'gotyme', name: 'GoTyme Bank', accountName: 'JBards IT Solutions (demo)', number: '0000 0000 0000', qrUrl: null, note: '', enabled: true },
+  ],
+};
 
 const DB_KEY = 'jb.demo.v1';
 const USER_KEY = 'jb.demo.user';
@@ -174,6 +188,9 @@ export class DemoBackend implements IotBackend {
     const tpl = this.templateOf(deviceId);
     const ds = tpl?.datastreams.find((s) => s.pin === pin);
     if (ds?.dataType === 'string' && ds.writable) this.terminalReply(deviceId, pin, value);
+    const cam = tpl?.io?.modules?.find((m) => m.type === 'camera');
+    if (cam && cam.in?.['shot'] === pin) setTimeout(() => this.demoPhoto(deviceId, 'app'), 1200);
+    if (cam && cam.in?.['live'] === pin) this.demoLive(deviceId, Number(value) !== 0);
   }
 
   async history(deviceId: string, pin: number, fromMs: number): Promise<TelemetryPoint[]> {
@@ -245,8 +262,158 @@ export class DemoBackend implements IotBackend {
   }
 
   /* ---------- plans & AI agent (demo: switch plans freely; no AI server) ---------- */
-  async getPlan() { return this.delay(planInfo(this.db.plan ?? 'free')); }
-  async setDemoPlan(plan: PlanName) { this.db.plan = plan; this.persist(); }
+  async getPlan() {
+    const until = this.db.proUntil ?? null;
+    const plan: PlanName = this.db.plan === 'pro' && (until === null || until > Date.now()) ? 'pro' : 'free';
+    return this.delay({ ...planInfo(plan), proUntil: plan === 'pro' ? until : null, isAdmin: true });
+  }
+  async setDemoPlan(plan: PlanName) { this.db.plan = plan; this.db.proUntil = null; this.persist(); }
+
+  /* ---------- paying for Pro (demo: you are the admin too) ---------- */
+  private proofs = new Map<string, string>();   // proof path → picture (this tab only)
+  private payWatchers = new Set<(p: Payment) => void>();
+  private get billing() { return (this.db.billing ??= structuredClone(DEMO_BILLING)); }
+  private get payments() { return (this.db.payments ??= []); }
+  private log(action: string, detail: string) {
+    this.db.adminLog = [{ id: Date.now(), action, targetId: 'demo-user', detail, createdAt: new Date().toISOString() }, ...(this.db.adminLog ?? [])].slice(0, 200);
+  }
+  private changed(p: Payment) { this.persist(); for (const cb of this.payWatchers) cb(structuredClone(p)); }
+
+  async getBilling() { return this.delay(this.billing); }
+  async myPayments() { return this.delay(this.payments); }
+  async uploadProof(file: File) {
+    const path = `demo-user/${Date.now()}.jpg`;
+    this.proofs.set(path, URL.createObjectURL(file));
+    return this.delay(path, 400);
+  }
+  async submitPayment(req: PaymentRequest) {
+    const price = this.billing.prices.find((p) => p.months === req.months);
+    const ref = req.reference.replace(/\s/g, '').toUpperCase();
+    if (!this.billing.methods.some((m) => m.id === req.method && m.enabled)) throw new Error('That payment method is not available right now.');
+    if (!price) throw new Error('Pick one of the listed plans.');
+    if (!/^[A-Z0-9-]{6,40}$/.test(ref)) throw new Error('Enter the reference number from your receipt (6–40 letters or numbers).');
+    if (this.payments.some((p) => p.status === 'pending')) throw new Error('You already have a payment waiting for review.');
+    if (this.payments.some((p) => p.method === req.method && p.reference === ref && (p.status === 'pending' || p.status === 'approved'))) throw new Error('This reference number was already used.');
+    const p: Payment = { id: uid(), ownerId: 'demo-user', method: req.method, months: req.months, amount: price.amount, currency: this.billing.currency,
+      reference: ref, proofPath: req.proofPath, status: 'pending', note: null, createdAt: new Date().toISOString(), reviewedAt: null, proUntil: null,
+      email: 'operator@jbards.io', displayName: 'operator' };
+    this.payments.unshift(p);
+    this.changed(p);
+    return this.delay(p, 300);
+  }
+  async cancelPayment(id: string) {
+    const p = this.payments.find((x) => x.id === id && x.status === 'pending');
+    if (!p) throw new Error('This payment can no longer be cancelled.');
+    p.status = 'cancelled';
+    this.changed(p);
+  }
+  async proofUrl(path: string) {
+    return this.proofs.get(path) ?? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="100%" height="100%" fill="#1e293b"/><text x="50%" y="50%" fill="#94a3b8" font-family="sans-serif" font-size="14" text-anchor="middle">Demo: picture kept only in the tab it was sent from</text></svg>');
+  }
+  watchPayments(cb: (p: Payment) => void) { this.payWatchers.add(cb); return () => { this.payWatchers.delete(cb); }; }
+
+  async adminStats(): Promise<AdminStats> {
+    const paid = this.payments.filter((p) => p.status === 'approved');
+    const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    return this.delay({ users: 3, newUsers7d: 1, pro: (await this.getPlan()).plan === 'pro' ? 2 : 1, pending: this.payments.filter((p) => p.status === 'pending').length,
+      revenueMonth: paid.filter((p) => Date.parse(p.reviewedAt ?? '') >= month.getTime()).reduce((s, p) => s + p.amount, 0),
+      revenueTotal: paid.reduce((s, p) => s + p.amount, 0), devices: this.db.devices.length, online: this.db.devices.filter((d) => d.status === 'online').length });
+  }
+  async adminPayments(status?: PaymentStatus) {
+    const list = this.payments.filter((p) => !status || p.status === status);
+    return this.delay([...list.filter((p) => p.status === 'pending').reverse(), ...list.filter((p) => p.status !== 'pending')]);
+  }
+  async reviewPayment(id: string, approve: boolean, note?: string) {
+    const p = this.payments.find((x) => x.id === id);
+    if (!p) throw new Error('Payment not found.');
+    if (p.status !== 'pending') throw new Error(`This payment was already ${p.status}.`);
+    if (!approve && !note?.trim()) throw new Error('Write the reason, so the user knows what to fix.');
+    p.reviewedAt = new Date().toISOString();
+    if (approve) {
+      const plan = await this.getPlan();
+      const from = plan.plan === 'pro' ? (plan.proUntil ?? null) : Date.now();
+      if (from !== null || plan.plan !== 'pro') {
+        const d = new Date(Math.max(from ?? Date.now(), Date.now())); d.setMonth(d.getMonth() + p.months);
+        this.db.proUntil = d.getTime();
+      }
+      this.db.plan = 'pro';
+      p.status = 'approved'; p.proUntil = this.db.proUntil ? new Date(this.db.proUntil).toISOString() : null;
+      this.log('approve_payment', `${p.method} ${p.amount} ${p.currency}, ${p.months} month(s), ref ${p.reference}`);
+    } else {
+      p.status = 'rejected'; p.note = note!.trim();
+      this.log('reject_payment', `ref ${p.reference}: ${p.note}`);
+    }
+    this.changed(p);
+  }
+  async adminUsers(search?: string): Promise<AdminUser[]> {
+    const plan = await this.getPlan();
+    const paid = this.payments.filter((p) => p.status === 'approved').reduce((s, p) => s + p.amount, 0);
+    const now = new Date().toISOString();
+    const users: AdminUser[] = [
+      { id: 'demo-user', email: 'operator@jbards.io', displayName: 'operator', plan: plan.plan, proUntil: plan.proUntil ? new Date(plan.proUntil).toISOString() : null,
+        isAdmin: true, suspended: false, createdAt: now, lastSignInAt: now, projects: this.db.templates.length, devices: this.db.devices.length, messages: 1240, paid },
+      { id: 'demo-2', email: 'maria@example.com', displayName: 'Maria (sample)', plan: 'pro', proUntil: new Date(Date.now() + 40 * 864e5).toISOString(),
+        isAdmin: false, suspended: false, createdAt: now, lastSignInAt: now, projects: 2, devices: 5, messages: 18200, paid: 549 },
+      { id: 'demo-3', email: 'ben@example.com', displayName: 'Ben (sample)', plan: 'free', proUntil: null,
+        isAdmin: false, suspended: false, createdAt: now, lastSignInAt: null, projects: 1, devices: 1, messages: 300, paid: 0 },
+    ];
+    const q = (search ?? '').toLowerCase();
+    return this.delay(users.filter((u) => !q || u.email.includes(q) || (u.displayName ?? '').toLowerCase().includes(q)));
+  }
+  async adminSetPlan(userId: string, plan: PlanName, months: number | null) {
+    if (userId !== 'demo-user') throw new Error('Demo: sample users can\'t be changed. Try it on your own account (operator).');
+    this.db.plan = plan;
+    if (plan === 'free' || months === null) this.db.proUntil = null;
+    else { const cur = (await this.getPlan()).proUntil; const d = new Date(Math.max(cur ?? Date.now(), Date.now())); d.setMonth(d.getMonth() + months); this.db.proUntil = d.getTime(); }
+    this.log('set_plan', plan + (months ? ` +${months} month(s)` : ''));
+    this.persist();
+  }
+  async adminSuspend(_userId: string, _on: boolean) { throw new Error('Demo: suspending works on the real server.'); }
+  async saveBilling(b: BillingSettings) {
+    if (b.methods.some((m) => m.enabled && (!m.number.trim() || !m.accountName.trim()))) throw new Error('Payment methods: each needs an account name and number before it can be turned on.');
+    this.db.billing = structuredClone(b);
+    this.log('billing_settings', '');
+    this.persist();
+  }
+  async uploadQr(file: File) {
+    return new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Could not read the picture.')); r.readAsDataURL(file); });
+  }
+  async adminLog() { return this.delay(this.db.adminLog ?? []); }
+
+  /* ---------- camera (demo: drawn pictures, kept only in this tab) ---------- */
+  private photos: Photo[] = [];
+  private liveSeq = new Map<string, number>();
+  private liveTimers = new Map<string, { timer: ReturnType<typeof setInterval>; until: number }>();
+  private camWatchers = new Set<{ deviceId: string; onPhoto: (p: Photo) => void; onLive: (seq: number) => void }>();
+  async listPhotos(deviceId: string, limit = 24) { return this.delay(this.photos.filter((p) => p.deviceId === deviceId).slice(0, limit)); }
+  async photoUrl(path: string) { return path; }
+  async deletePhoto(id: string) { this.photos = this.photos.filter((p) => p.id !== id); }
+  async liveFrame(deviceId: string) { return this.liveSeq.has(deviceId) ? drawDemoFrame(this.deviceName(deviceId), true) : null; }
+  watchCamera(deviceId: string, onPhoto: (p: Photo) => void, onLive: (seq: number) => void) {
+    const w = { deviceId, onPhoto, onLive };
+    this.camWatchers.add(w);
+    return () => { this.camWatchers.delete(w); };
+  }
+  private deviceName(id: string) { return this.db.devices.find((d) => d.id === id)?.name ?? 'Camera'; }
+  private demoPhoto(deviceId: string, reason: string) {
+    const now = new Date();
+    const p: Photo = { id: uid('photo-'), deviceId, path: drawDemoFrame(this.deviceName(deviceId), false), bytes: 42_000, reason,
+      createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 86_400_000).toISOString() };
+    this.photos = [p, ...this.photos].slice(0, 60);
+    for (const w of this.camWatchers) if (w.deviceId === deviceId) w.onPhoto(p);
+  }
+  private demoLive(deviceId: string, on: boolean) {
+    const cur = this.liveTimers.get(deviceId);
+    if (!on) { if (cur) clearInterval(cur.timer); this.liveTimers.delete(deviceId); return; }
+    if (cur) { cur.until = Date.now() + 45_000; return; }
+    const entry = { until: Date.now() + 45_000, timer: setInterval(() => {
+      if (Date.now() > entry.until) { clearInterval(entry.timer); this.liveTimers.delete(deviceId); return; }
+      const seq = (this.liveSeq.get(deviceId) ?? 0) + 1;
+      this.liveSeq.set(deviceId, seq);
+      for (const w of this.camWatchers) if (w.deviceId === deviceId) w.onLive(seq);
+    }, 500) };
+    this.liveTimers.set(deviceId, entry);
+  }
   async agentChat(_req: AgentRequest, _onMessage?: unknown): Promise<AgentReply> {
     throw new Error('The AI agent runs on your real server (Supabase + your DeepSeek key). Demo mode has no server, so it can\'t chat here.');
   }
@@ -404,4 +571,29 @@ export class DemoBackend implements IotBackend {
 function withAppKeys(db: DemoDb): DemoDb {
   for (const t of db.templates) { t.appId ||= newAppId(); t.appKey ||= newAppKey(); }
   return db;
+}
+
+/** A made-up camera picture for demo mode: a little yard scene with the time on it. */
+function drawDemoFrame(name: string, live: boolean): string {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 480;
+  const g = c.getContext('2d')!;
+  const t = Date.now() / 1000;
+  const sky = g.createLinearGradient(0, 0, 0, 300);
+  sky.addColorStop(0, '#1e3a5f'); sky.addColorStop(1, '#6b8fb5');
+  g.fillStyle = sky; g.fillRect(0, 0, 640, 300);
+  g.fillStyle = '#3f5f2f'; g.fillRect(0, 300, 640, 180);
+  g.fillStyle = '#8a6a4a'; g.fillRect(380, 170, 180, 140);                 // house
+  g.fillStyle = '#5a3a2a'; g.beginPath(); g.moveTo(370, 175); g.lineTo(470, 110); g.lineTo(570, 175); g.fill();
+  g.fillStyle = '#f5d76e'; g.fillRect(410, 200, 40, 34);                    // window
+  g.fillStyle = '#2b2b2b'; g.fillRect(480, 240, 44, 70);                    // door
+  const x = 60 + ((t * 40) % 300);                                          // a walking dot
+  g.fillStyle = '#e2e8f0'; g.beginPath(); g.arc(x, 330 + Math.sin(t * 6) * 4, 14, 0, Math.PI * 2); g.fill();
+  g.fillRect(x - 10, 344, 20, 40);
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 440, 640, 40);
+  g.fillStyle = '#fff'; g.font = '20px monospace';
+  g.fillText(`${name} · ${new Date().toLocaleTimeString()}`, 14, 467);
+  g.fillStyle = live ? '#ef4444' : '#22d3ee';
+  g.fillText(live ? '● LIVE (demo)' : 'DEMO PHOTO', 470, 30);
+  return c.toDataURL('image/jpeg', 0.8);
 }

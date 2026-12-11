@@ -1,4 +1,4 @@
-import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { toDataURL } from 'qrcode';
 import { activeServer } from '../../core/backend/backend';
 import { Template } from '../../core/models';
@@ -59,7 +59,24 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
       <section class="card steps">
         <h3>Set up your board</h3>
         <ol>
-          @if (lang() !== 'Install firmware') {
+          @if (lang() === 'UNO R4 WiFi') {
+            <li><b>Install the Arduino IDE</b> and add the UNO R4 board
+              <span class="text-sm muted">Tools → Board → Boards Manager → search “UNO R4” → install <b>Arduino UNO R4 Boards</b>.</span></li>
+            <li><b>Add the libraries</b> from Tools → Manage Libraries:
+              <span class="text-sm muted">ArduinoJson, DHT sensor library, OneWire, DallasTemperature, LiquidCrystal I2C, Adafruit SSD1306 (say yes to its extra libraries) and Servo.</span></li>
+            <li><b>Type your WiFi</b> and download the sketch: it already has this project's keys.
+              <div class="wifi">
+                <input class="input" placeholder="WiFi name" [value]="wifiName()" (input)="wifiName.set($any($event.target).value)" aria-label="WiFi name" autocomplete="off" />
+                <input class="input" type="password" placeholder="WiFi password" [value]="wifiPass()" (input)="wifiPass.set($any($event.target).value)" aria-label="WiFi password" autocomplete="new-password" />
+                <button class="btn primary" (click)="downloadUno()" [disabled]="unoBusy()"><jb-icon name="download" [size]="16" /> Download sketch</button>
+              </div>
+              <span class="text-sm muted">Your WiFi password goes only into the file on this computer. UNO R4 WiFi works with 2.4 GHz WiFi only.</span></li>
+            <li><b>Open the file in the Arduino IDE and Upload</b> (it asks to put it in a folder: click OK).
+              <span class="text-sm muted">The board appears in <b>Devices</b> within a few seconds. Change WiFi later in the Serial Monitor: <code>wifi NAME PASSWORD</code>.</span></li>
+            <li><b>Choose what's on each pin</b> in the <b>Hardware</b> tab: relays, buttons, sensors, LCD, OLED…
+              <span class="text-sm muted">The UNO R4 runs a light version: pins, Logic (16 rules) and the LCD, OLED, HC-SR04 and buzzer modules.</span></li>
+          }
+          @if (lang() !== 'Install firmware' && lang() !== 'UNO R4 WiFi') {
           <li><b>Install the Arduino IDE</b> and add ESP32 support
             <span class="text-sm muted">Arduino IDE → Tools → Board → Boards Manager → search “esp32” → Install.</span></li>
           <li><b>Add the JBards IoT library</b>
@@ -79,6 +96,7 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
               <span class="text-sm muted">Pick your home WiFi, type its password and tap Connect. The board appears in <b>Devices</b>.</span></li>
             <li><b>Choose what's on each pin</b> in this project's <b>Hardware</b> tab: relays, buttons, sensors…
               <span class="text-sm muted">No code. Boards apply changes by themselves a few seconds after you save.</span></li>
+          } @else if (lang() === 'UNO R4 WiFi') {
           } @else if (lang() === 'Phone setup') {
             <li><b>Upload the code below</b> as it is. No WiFi or keys to type into it.</li>
             <li><b>On your phone, join the WiFi “JBards-XXXX”</b>, then scan the <b>setup QR code</b> above with your camera.
@@ -96,10 +114,13 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
           <h3><jb-icon name="code" [size]="16" /> Code</h3>
           <div class="row" style="gap:4px">
             @for (l of langs; track l) { <button class="btn sm" [class.ghost]="lang() !== l" (click)="lang.set(l)">{{ l }}</button> }
-            @if (lang() !== 'Install firmware') { <button class="btn sm primary" (click)="copy(snippet(), 'Code')"><jb-icon name="copy" [size]="14" /> Copy</button> }
+            @if (lang() !== 'Install firmware' && lang() !== 'UNO R4 WiFi') { <button class="btn sm primary" (click)="copy(snippet(), 'Code')"><jb-icon name="copy" [size]="14" /> Copy</button> }
           </div>
         </div>
-        @if (lang() === 'Install firmware') {
+        @if (lang() === 'UNO R4 WiFi') {
+          <p class="text-sm muted fw">The UNO R4 sketch is a ready-made program like the ESP32 firmware: press <b>Download sketch</b> above.
+            Pins, sensors and rules are set in the <b>Hardware</b> and <b>Logic</b> tabs, so you never edit the code.</p>
+        } @else if (lang() === 'Install firmware') {
           <p class="text-sm muted fw">Nothing to copy: the JBards firmware is a ready-made program for ESP32 boards. Pins and sensors are set in the <b>Hardware</b> tab,
             so the same firmware works for every project. Write your own code instead with the other tabs.</p>
         } @else {
@@ -124,6 +145,8 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
     .ewt { display: block; margin: 8px 0 4px; }
     .warn { color: var(--c-warning); }
     .fw { margin: 0; }
+    .wifi { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+    .wifi .input { flex: 1 1 160px; }
     .compact .code { max-height: 260px; }
     @media (max-width: 860px) { .cp { grid-template-columns: 1fr; } }
   `,
@@ -137,8 +160,11 @@ export class ConnectPanel {
   private readonly store = inject(IotStore);
   private readonly toast = inject(ToastService);
 
-  protected readonly langs = ['Install firmware', 'Phone setup', 'Keys in code', 'MicroPython', 'HTTP'] as const;
+  protected readonly langs = ['Install firmware', 'UNO R4 WiFi', 'Phone setup', 'Keys in code', 'MicroPython', 'HTTP'] as const;
   protected readonly lang = signal<(typeof this.langs)[number]>('Install firmware');
+  protected readonly wifiName = signal('');
+  protected readonly wifiPass = signal('');
+  protected readonly unoBusy = signal(false);
   protected readonly code = computed(() => setupCode(this.template()));
   protected readonly showKey = signal(false);
   /** The QR holds the App Key, so it stays hidden until asked for, like the masked fields. */
@@ -150,6 +176,8 @@ export class ConnectPanel {
   constructor() {
     // ESP Web Tools (browser flashing) loads only when the Install option is shown.
     effect(() => { if (this.lang() === 'Install firmware') loadEspWebTools(); });
+    // UNO R4 projects open on their own instructions.
+    effect(() => { if (this.template().hardware === 'Arduino UNO R4 WiFi') untracked(() => this.lang.set('UNO R4 WiFi')); });
     effect(() => {
       const url = this.qrUrl();
       if (!this.showQr()) return;
@@ -164,13 +192,43 @@ export class ConnectPanel {
   protected readonly snippet = computed(() => {
     const t = this.template(), s = activeServer();
     switch (this.lang()) {
-      case 'Install firmware': return '';
+      case 'Install firmware': case 'UNO R4 WiFi': return '';
       case 'Phone setup': return arduinoPhoneSketch(t);
       case 'Keys in code': return arduinoSketch(t);
       case 'MicroPython': return microPython(t, s.url, s.anonKey);
       default: return httpExamples(t, s.url, s.anonKey);
     }
   });
+
+  /** The UNO R4 sketch with this project's keys, the server and the WiFi filled in. */
+  protected async downloadUno() {
+    if (!this.wifiName().trim()) { this.toast.error('Type your WiFi name first'); return; }
+    this.unoBusy.set(true);
+    try {
+      const res = await fetch('/firmware/uno-r4/JBardsUnoR4.ino', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('The sketch is missing on the website.');
+      const t = this.template(), s = activeServer();
+      const c = (v: string) => '"' + v.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+      const set = (src: string, name: string, v: string) => src.replace(new RegExp(`(#define ${name}\\s+)".*"`), (_m, p: string) => p + c(v));
+      let code = await res.text();
+      code = set(code, 'JB_APP_ID', t.appId);
+      code = set(code, 'JB_APP_KEY', t.appKey);
+      code = set(code, 'JB_WIFI_SSID', this.wifiName().trim());
+      code = set(code, 'JB_WIFI_PASS', this.wifiPass());
+      code = set(code, 'JB_SERVER', s.url);
+      code = set(code, 'JB_PUBLIC_KEY', s.anonKey);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+      a.download = 'JBardsUnoR4.ino';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      this.toast.success('Sketch downloaded', 'Open it in the Arduino IDE and press Upload.');
+    } catch (e) {
+      this.toast.error('Could not make the sketch', (e as Error).message);
+    } finally {
+      this.unoBusy.set(false);
+    }
+  }
 
   protected copy(text: string, what: string) {
     navigator.clipboard.writeText(text).then(() => this.toast.success(`${what} copied`));

@@ -48,12 +48,15 @@ Deno.serve(async (req) => {
     return json(out.body, out.status);
   }
 
-  // Live: one JSON line per event, so the app shows each step as it happens.
-  // The last line is { type: 'done', status, body } with the same body as the non-live answer.
+  // Live, as server-sent events ("data: {json}" + blank line) so the gateway passes each step on at once
+  // (it may hold other kinds of answers until they end). The last event is { type: 'done', status, body }.
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(ctrl) {
-      const send = (ev: unknown) => { try { ctrl.enqueue(enc.encode(JSON.stringify(ev) + '\n')); } catch { /* the app went away */ } };
+      const send = (ev: unknown) => { try { ctrl.enqueue(enc.encode('data: ' + JSON.stringify(ev) + '\n\n')); } catch { /* the app went away */ } };
+      // A first event right away (with padding, which some proxies want before they start passing data on).
+      try { ctrl.enqueue(enc.encode(': ' + ' '.repeat(2048) + '\n\n')); } catch { /* gone */ }
+      send({ type: 'start' });
       try {
         const out = await chatTurn(admin, uid, body, cfg, send);
         send({ type: 'done', status: out.status, body: out.body });
@@ -63,5 +66,5 @@ Deno.serve(async (req) => {
       ctrl.close();
     },
   });
-  return new Response(stream, { headers: { ...cors, 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache' } });
+  return new Response(stream, { headers: { ...cors, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' } });
 });

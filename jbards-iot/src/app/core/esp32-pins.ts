@@ -47,6 +47,20 @@ export const CHIP_PINS: Record<string, ChipPins> = {
       4: { adc: 'ADC2_0', touch: 'Touch 0' }, 2: { adc: 'ADC2_2', touch: 'Touch 2' }, 15: { adc: 'ADC2_3', touch: 'Touch 3' }, 0: { adc: 'ADC2_1', touch: 'Touch 1' },
     },
   },
+  // AI-Thinker ESP32-CAM: the camera, PSRAM and flash take most GPIOs.
+  'ESP32-CAM': {
+    gpios: [2, 4, 12, 13, 14, 15], inputOnly: [], boot: 0, i2c: { sda: 14, scl: 15 }, uart: { rx: 13, tx: 12 }, uarts: 1,
+    notes: { 2: 'Boot pin · also the SD card', 4: 'Flash LED (bright!) · also the SD card', 12: 'Boot pin: must be LOW at power-up', 13: 'Also the SD card',
+      14: 'Also the SD card', 15: strap },
+  },
+  // Arduino UNO R4 WiFi: pin numbers as in Arduino code (D2–D13, A0–A5 = 14–19). D0/D1 are the serial port.
+  'Arduino UNO R4 WiFi': {
+    gpios: range(2, 19), inputOnly: [], boot: -1, i2c: { sda: 18, scl: 19 }, uarts: 0,
+    adc1: range(14, 19), adc1Label: 'A0–A5',
+    notes: { 13: 'Built-in LED (L)', 18: 'A4 · I2C SDA', 19: 'A5 · I2C SCL' },
+    caps: { 3: { bus: 'PWM' }, 5: { bus: 'PWM' }, 6: { bus: 'PWM' }, 9: { bus: 'PWM' }, 10: { bus: 'PWM' }, 11: { bus: 'PWM' },
+      14: { adc: 'A0' }, 15: { adc: 'A1' }, 16: { adc: 'A2' }, 17: { adc: 'A3' }, 18: { bus: 'I2C SDA', adc: 'A4' }, 19: { bus: 'I2C SCL', adc: 'A5' } },
+  },
   'ESP32-S2': {
     gpios: [...range(0, 18), 21, ...range(33, 46)], inputOnly: [46], boot: 0, i2c: { sda: 8, scl: 9 }, uart: { rx: 18, tx: 17 }, spi: { sck: 36, miso: 37, mosi: 35, cs: 34 }, uarts: 1,
     adc1: range(1, 10), adc1Label: 'GPIO 1–10',
@@ -119,7 +133,8 @@ export const pinsVerified = (hardware: string | undefined) => !!CHIP_PINS[hardwa
 /* ---------- Board drawings for the visual pin setup ---------- */
 
 /** One header pin: a GPIO (with the label printed on the board) or a power pin. */
-export interface BoardSlot { g?: number; label: string; power?: 'GND' | '3V3' | '5V' | 'EN'; usb?: boolean; }
+/** power 'NC': a pin the board uses itself (camera, PSRAM): drawn grey, not selectable. */
+export interface BoardSlot { g?: number; label: string; power?: 'GND' | '3V3' | '5V' | 'EN' | 'NC'; usb?: boolean; gap?: boolean; }
 export interface BoardLayout { name: string; left: BoardSlot[]; right: BoardSlot[]; exact: boolean; }
 
 const DEVKIT_V1: BoardLayout = {
@@ -137,9 +152,44 @@ const DEVKIT_V1: BoardLayout = {
   ],
 };
 
+export const UNO_R4 = 'Arduino UNO R4 WiFi';
+/** UNO R4 pins that can dim (PWM) and the modules its light firmware runs. */
+export const UNO_PWM = [3, 5, 6, 9, 10, 11];
+export const UNO_MODULES = new Set(['lcd', 'oled', 'hcsr04', 'buzzer']);
+// Top to bottom as on the board (USB at the top). SCL/SDA at the top are the same pins as A5/A4.
+const UNO_R4_LAYOUT: BoardLayout = {
+  name: 'Arduino UNO R4 WiFi', exact: true,
+  left: [
+    { label: '', gap: true }, { label: '', gap: true },
+    { label: 'IOREF', power: 'NC' }, { label: 'RESET', power: 'NC' }, { label: '3.3V', power: '3V3' }, { label: '5V', power: '5V' },
+    { label: 'GND', power: 'GND' }, { label: 'GND', power: 'GND' }, { label: 'VIN', power: '5V' }, { label: '', gap: true },
+    { g: 14, label: 'A0' }, { g: 15, label: 'A1' }, { g: 16, label: 'A2' }, { g: 17, label: 'A3' }, { g: 18, label: 'A4' }, { g: 19, label: 'A5' },
+  ],
+  right: [
+    { label: 'SCL', power: 'NC' }, { label: 'SDA', power: 'NC' }, { label: 'AREF', power: 'NC' }, { label: 'GND', power: 'GND' },
+    { g: 13, label: 'D13' }, { g: 12, label: 'D12' }, { g: 11, label: 'D11~' }, { g: 10, label: 'D10~' }, { g: 9, label: 'D9~' }, { g: 8, label: 'D8' },
+    { label: '', gap: true },
+    { g: 7, label: 'D7' }, { g: 6, label: 'D6~' }, { g: 5, label: 'D5~' }, { g: 4, label: 'D4' }, { g: 3, label: 'D3~' }, { g: 2, label: 'D2' },
+    { g: 1, label: 'TX D1', usb: true }, { g: 0, label: 'RX D0', usb: true },
+  ],
+};
+const CAM_AITHINKER: BoardLayout = {
+  name: 'ESP32-CAM (AI-Thinker), camera side up', exact: true,
+  left: [
+    { label: '5V', power: '5V' }, { label: 'GND', power: 'GND' }, { g: 12, label: 'IO12' }, { g: 13, label: 'IO13' },
+    { g: 15, label: 'IO15' }, { g: 14, label: 'IO14' }, { g: 2, label: 'IO2' }, { g: 4, label: 'IO4' },
+  ],
+  right: [
+    { label: '3V3', power: '3V3' }, { label: 'IO16', power: 'NC' }, { label: 'IO0', power: 'NC' }, { label: 'GND', power: 'GND' },
+    { label: 'VCC', power: '5V' }, { g: 3, label: 'U0R', usb: true }, { g: 1, label: 'U0T', usb: true }, { label: 'GND', power: 'GND' },
+  ],
+};
+
 /** The board drawn in the Hardware tab: the exact DevKit V1 for ESP32, a simple two-row board for the other chips. */
 export function boardLayout(hardware: string | undefined): BoardLayout {
   if (hardware === 'ESP32') return DEVKIT_V1;
+  if (hardware === 'ESP32-CAM') return CAM_AITHINKER;
+  if (hardware === UNO_R4) return UNO_R4_LAYOUT;
   const gpios = chipPins(hardware).gpios;
   const half = Math.ceil(gpios.length / 2);
   const slot = (g: number): BoardSlot => ({ g, label: String(g) });

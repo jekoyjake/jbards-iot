@@ -56,7 +56,7 @@
 #include <DallasTemperature.h>
 #endif
 
-#define JBU_VERSION "universal-1.5.0"
+#define JBU_VERSION "universal-1.6.0"
 
 // BOOT button of the usual dev boards (hold 5 s to open the setup page again).
 #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C61) || defined(CONFIG_IDF_TARGET_ESP32H2)
@@ -776,6 +776,7 @@ void loadRules(JsonArrayConst list) {
 /* ================================================================== */
 
 /** App writes to V`v`: to the engine (numbers), and as text to modules that follow it or use it as their console. */
+uint32_t syncReplies = 0;   // syncs answered since the restart (the first one brings the stored values)
 void listenToApp(uint8_t v, bool toEngine) {
   jb.onWrite(v, [v, toEngine](const JBParam& p) {
     if (toEngine) postToEngine(v, parseVal(p.raw()));
@@ -789,6 +790,7 @@ void listenToApp(uint8_t v, bool toEngine) {
         if (m->ins[k].v != v) continue;
         strcpy(c.cmd, "in");
         strlcpy(c.to, m->ins[k].k, sizeof c.to);
+        c.reg = syncReplies <= 1 ? 1 : 0;
         m->post(c);
       }
     }
@@ -888,7 +890,7 @@ void startModules() {
     if (!mods[i]->ownTask()) { shared = true; continue; }
     char name[16];
     snprintf(name, sizeof name, "jbu-%s", mods[i]->id);
-    xTaskCreate(uartTask, name, 6144, mods[i], 1, nullptr);
+    xTaskCreate(uartTask, name, mods[i]->stackSize(), mods[i], 1, nullptr);
   }
   if (shared) xTaskCreate(moduleTask, "jbu-mod", 8192, nullptr, 1, nullptr);
 }
@@ -967,6 +969,11 @@ void applySetup(const String& json) {
   }
 
   loadModules(doc);
+  int btn = doc["button"] | DEFAULT_BOOT_PIN;
+  if (cameraPin(btn)) {   // ESP32-CAM: IO0 is the camera clock
+    jb.setSetupButton(-1);
+    Serial.printf("[JBU] no setup button: GPIO %d is used by the camera (the setup hotspot still opens when the WiFi fails)\n", btn);
+  }
 
   loadRules(doc["rules"].as<JsonArrayConst>());
   if (ruleCount) Serial.printf("[JBU] %d rule(s) loaded: they run on this board, with or without internet\n", ruleCount);
@@ -1187,6 +1194,7 @@ void setup() {
   // Ask for the project's setup with every sync; apply it when it changes.
   jb.onSyncRequest([](JsonObject meta) { meta["io_ver"] = ioVer; meta["ct_ver"] = ctVer; });
   jb.onSyncReply([](JsonObjectConst r) {
+    syncReplies++;
     if (r["contacts"].is<JsonObjectConst>() && r["ct_ver"].is<const char*>()) {   // numbers changed in the app: no restart needed
       ctVer = r["ct_ver"].as<String>();
       saveContacts(r["contacts"], ctVer);
