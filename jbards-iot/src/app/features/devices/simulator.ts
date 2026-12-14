@@ -1,11 +1,13 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, input, signal } from '@angular/core';
 import { Datastream, Device, Template } from '../../core/models';
 import { IotStore } from '../../core/services/iot-store';
 import { Icon } from '../../shared/icon';
+import { BoardSim, DriveView } from './board-sim';
 
 type Gen = 'manual' | 'walk' | 'wave' | 'ramp';
 interface Row { ds: Datastream; value: string; gen: Gen }
-interface LogLine { at: number; dir: 'out' | 'in' | 'err'; text: string }
+interface LogLine { at: number; dir: 'out' | 'in' | 'err' | 'board'; text: string }
 
 const GENS: { value: Gen; label: string }[] = [
   { value: 'manual', label: 'Manual' }, { value: 'walk', label: 'Random drift' },
@@ -15,13 +17,13 @@ const GENS: { value: Gen; label: string }[] = [
 /** Virtual device: this browser tab acts as the board (same sync as real firmware), so dashboards, rules and automations can be tried without hardware. */
 @Component({
   selector: 'jb-simulator',
-  imports: [Icon],
+  imports: [Icon, DecimalPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="card stack">
       <div class="top">
         <div><h3><jb-icon name="cpu" [size]="16" /> Virtual device</h3>
-          <p class="text-sm muted">This tab pretends to be the board: it sends sensor values and receives what the app sets, exactly like real firmware.
+          <p class="text-sm muted">This tab pretends to be the board: it sends sensor values, receives what the app sets, and runs the project's Logic rules and wheels like the firmware does.
             Dashboards, history and automations react as usual. Keep the tab open; when you stop, the device goes offline within a minute.</p></div>
         <div class="ctl">
           <label class="text-sm muted">Send every
@@ -36,10 +38,9 @@ const GENS: { value: Gen; label: string }[] = [
         </div>
       </div>
       @if (running()) { <div class="live"><span class="dot"></span> Running as <b>{{ device().name }}</b> · {{ syncs() }} syncs{{ lastSync() ? ' · last ' + time(lastSync()!) : '' }}</div> }
-      @if (onBoard(); as ob) {
-        <p class="msg info"><jb-icon name="info" [size]="13" />
-          <span>This project has {{ ob }}. They run on the real ESP32, not here, so they won't react to the simulator
-            (for example, lowering a distance won't make the robot steer). The simulator only sends what you set below and shows what the app and server Automations send back.</span></p>
+      @if (brain(); as b) {
+        <p class="msg info"><jb-icon name="cpu" [size]="13" />
+          <span>Runs here like on the board: {{ b.runs }}.@if (b.logged) { {{ ' ' }}Other modules ({{ b.logged }}) aren't simulated: set their readings with the sliders; their commands show in Traffic. }</span></p>
       }
       @if (error(); as e) { <p class="msg bad"><jb-icon name="alert" [size]="13" /> {{ e }}</p> }
     </div>
@@ -64,10 +65,29 @@ const GENS: { value: Gen; label: string }[] = [
             }
           </div>
         } @empty { <p class="text-sm faint">No sensor datastreams in this project.</p> }
+
+        @for (d of drives(); track d.name) {
+          <div class="drive">
+            <h4><jb-icon name="move" [size]="14" /> {{ d.name }}
+              <span class="chip" [class.on]="d.auto">{{ d.auto ? 'Avoid obstacles ON' : 'by hand' }}</span></h4>
+            <p class="status mono">{{ d.status }}</p>
+            <div class="wheels">
+              @for (w of d.wheels; track w.label) {
+                <div class="wheel">
+                  <span class="wl">{{ w.label }}</span>
+                  <div class="bar"><div class="fill" [class.rev]="w.pct < 0" [style.width.%]="abs(w.pct) / 2" [style.left.%]="w.pct < 0 ? 50 - abs(w.pct) / 2 : 50"></div><i></i></div>
+                  <span class="mono wv">{{ w.pct > 0 ? '+' : '' }}{{ w.pct }}%</span>
+                </div>
+              }
+            </div>
+            <p class="text-sm faint">Forward {{ d.y | number: '1.0-0' }} · sideways {{ d.x | number: '1.0-0' }} · turn {{ d.r | number: '1.0-0' }}.
+              Move the distance slider to see it slow down, turn away or back up.</p>
+          </div>
+        }
       </div>
 
       <div class="card">
-        <h4>Outputs <small class="faint">(set by the app, rules and automations)</small></h4>
+        <h4>Outputs <small class="faint">(set by the app, rules, modules and automations)</small></h4>
         @for (r of outputs(); track r.ds.pin) {
           <div class="row">
             <span class="pin mono">V{{ r.ds.pin }}</span>
@@ -81,7 +101,7 @@ const GENS: { value: Gen; label: string }[] = [
         <h4 class="logh">Traffic</h4>
         <div class="log mono">
           @for (l of log(); track $index) {
-            <div [class]="l.dir"><span class="faint">{{ time(l.at) }}</span> {{ l.dir === 'out' ? '→' : l.dir === 'in' ? '←' : '!' }} {{ l.text }}</div>
+            <div [class]="l.dir"><span class="faint">{{ time(l.at) }}</span> {{ l.dir === 'out' ? '→' : l.dir === 'in' ? '←' : l.dir === 'board' ? '•' : '!' }} {{ l.text }}</div>
           } @empty { <div class="faint">Press Start.</div> }
         </div>
       </div>
@@ -115,7 +135,20 @@ const GENS: { value: Gen; label: string }[] = [
     .led.on { background: var(--c-primary); border-color: var(--c-primary); }
     .logh { margin-top: 14px; }
     .log { max-height: 220px; overflow: auto; font-size: 11.5px; line-height: 1.6; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
-    .log .in { color: var(--c-secondary); } .log .err { color: var(--c-warning); }
+    .log .in { color: var(--c-secondary); } .log .err { color: var(--c-warning); } .log .board { color: var(--text-muted); font-style: italic; }
+    .drive { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .drive h4 { display: flex; gap: 8px; align-items: center; }
+    .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-strong); color: var(--text-muted); }
+    .chip.on { background: var(--c-primary); color: #fff; }
+    .status { margin: 0 0 8px; font-size: 13px; }
+    .wheels { display: grid; gap: 6px; margin-bottom: 8px; }
+    .wheel { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+    .wl { width: 90px; flex: none; color: var(--text-muted); }
+    .bar { position: relative; flex: 1; height: 10px; border-radius: 5px; background: var(--surface-strong); overflow: hidden; }
+    .bar i { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border-strong); }
+    .fill { position: absolute; top: 0; bottom: 0; background: var(--c-primary); transition: width .15s, left .15s; }
+    .fill.rev { background: var(--c-secondary); }
+    .wv { width: 48px; text-align: right; flex: none; }
     @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .name { width: 100px; } .gen { width: 110px; } }
   `,
 })
@@ -131,26 +164,36 @@ export class Simulator implements OnDestroy {
   protected readonly error = signal<string | null>(null);
   protected readonly log = signal<LogLine[]>([]);
   protected readonly lastSync = signal<number | null>(null);
-  /** Board-side logic the simulator can't run: "2 board rules and modules (Drive)". */
-  protected readonly onBoard = computed(() => {
-    const io = this.template().io ?? {};
-    const rules = (io.rules ?? []).length;
-    const mods = (io.modules ?? []).filter((m) => m.type !== 'webapi' && m.type !== 'webhook').map((m) => m.name?.trim() || m.type);
+  protected readonly drives = signal<DriveView[]>([]);
+  /** What the simulator runs of the board's own logic, and what it can only log. */
+  protected readonly brain = computed(() => {
+    const probe = new BoardSim(this.template().io ?? {}, { set: () => {}, log: () => {} });
+    const s = probe.summary;
     const parts: string[] = [];
-    if (rules) parts.push(`${rules} board rule${rules === 1 ? '' : 's'} (Logic)`);
-    if (mods.length) parts.push(`module${mods.length === 1 ? '' : 's'} (${mods.slice(0, 3).join(', ')}${mods.length > 3 ? '…' : ''})`);
-    return parts.join(' and ');
+    if (s.rules) parts.push(`${s.rules} Logic rule${s.rules === 1 ? '' : 's'}`);
+    if (s.drives) parts.push(s.avoid ? 'the wheels with Avoid obstacles' : 'the wheels');
+    const other = probe.otherModules;
+    if (!parts.length && !other.length) return null;
+    return {
+      runs: parts.length ? parts.join(' and ') : 'nothing yet (no Logic rules or wheels)',
+      logged: other.length ? `${other.slice(0, 3).join(', ')}${other.length > 3 ? '…' : ''}` : '',
+    };
   });
+  protected abs(n: number) { return Math.abs(n); }
   /** pin → row; set from the latest known values when the panel opens. */
   private readonly rows = signal<Map<number, Row>>(new Map());
-  protected readonly sensors = computed(() => this.list().filter((r) => !r.ds.writable));
-  protected readonly outputs = computed(() => this.list().filter((r) => r.ds.writable));
+  /** Datastreams the board's own modules write (wheels status): shown with the outputs, not as sliders. */
+  private readonly boardPins = computed(() => new Set((this.template().io?.modules ?? []).filter((m) => m.type === 'drive').flatMap((m) => Object.values(m.out ?? {}))));
+  protected readonly sensors = computed(() => this.list().filter((r) => !r.ds.writable && !this.boardPins().has(r.ds.pin)));
+  protected readonly outputs = computed(() => this.list().filter((r) => r.ds.writable || this.boardPins().has(r.ds.pin)));
   private readonly list = computed(() => {
     const map = this.rows();
     return this.template().datastreams.map((ds) => map.get(ds.pin) ?? { ds, value: this.initial(ds), gen: 'manual' as Gen });
   });
 
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private ticker: ReturnType<typeof setInterval> | null = null;
+  private board: BoardSim | null = null;
   private since: string | null = null;
   private dirty = new Set<number>();
   private t0 = Date.now();
@@ -178,6 +221,7 @@ export class Simulator implements OnDestroy {
   protected set(r: Row, value: string, slider = false) {
     this.update(r.ds.pin, { value, ...(slider ? { gen: 'manual' as Gen } : {}) });
     this.dirty.add(r.ds.pin);
+    this.board?.input(r.ds.pin, value, 'sensor');
   }
   protected setGen(r: Row, gen: Gen) { this.update(r.ds.pin, { gen }); }
 
@@ -192,7 +236,7 @@ export class Simulator implements OnDestroy {
       if (r.gen === 'wave') v = min + span * (0.5 + 0.4 * Math.sin((secs / 120) * 2 * Math.PI + r.ds.pin));
       if (r.gen === 'ramp') v = cur + span * 0.04 > max ? min : cur + span * 0.04;
       const next = this.fmt(r.ds, v);
-      if (next !== r.value) { this.update(r.ds.pin, { value: next }); this.dirty.add(r.ds.pin); }
+      if (next !== r.value) { this.update(r.ds.pin, { value: next }); this.dirty.add(r.ds.pin); this.board?.input(r.ds.pin, next, 'sensor'); }
     }
   }
 
@@ -203,15 +247,45 @@ export class Simulator implements OnDestroy {
     for (const r of this.sensors()) this.dirty.add(r.ds.pin);   // first sync sends everything
     this.running.set(true);
     this.push('out', 'connected as ' + this.device().name);
+    this.startBoard();
     this.loop();
+  }
+  /** The board's own brain: Logic rules and the wheels, ticking every 100 ms like the firmware. */
+  private startBoard() {
+    const known = new Set(this.template().datastreams.map((d) => d.pin));
+    this.board = new BoardSim(this.template().io ?? {}, {
+      set: (v, text) => {
+        if (!known.has(v)) return;
+        this.update(v, { value: text });
+        this.dirty.add(v);   // reported on the next sync, like the board does
+      },
+      log: (text) => this.push('board', text),
+    });
+    const initial: Record<number, string> = {};
+    // Like a real board at power-up: it knows its own sensors; what the app set arrives with the first sync.
+    for (const r of this.sensors()) if (r.value !== '') initial[r.ds.pin] = r.value;
+    this.board.start(initial);
+    this.drives.set(this.board.drivesView());
+    this.ticker = setInterval(() => {
+      if (!this.board) return;
+      this.board.tick();
+      this.drives.set(this.board.drivesView());
+    }, 100);
+  }
+  private stopBoard() {
+    if (this.ticker) clearInterval(this.ticker);
+    this.ticker = null;
+    this.board = null;
+    this.drives.set([]);
   }
   protected stop() {
     this.running.set(false);
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.stopBoard();
     this.push('err', 'stopped (the device goes offline within a minute)');
   }
-  ngOnDestroy() { if (this.timer) clearTimeout(this.timer); }
+  ngOnDestroy() { if (this.timer) clearTimeout(this.timer); this.stopBoard(); }
 
   private async loop() {
     if (!this.running()) return;
@@ -219,7 +293,7 @@ export class Simulator implements OnDestroy {
     const values: Record<string, string> = {};
     for (const pin of this.dirty) {
       const r = this.list().find((x) => x.ds.pin === pin);
-      if (r && !r.ds.writable) values['V' + pin] = r.value;
+      if (r) values['V' + pin] = r.value;   // sensors, and outputs the board changed itself (rules, wheels status)
     }
     this.dirty.clear();
     try {
@@ -233,7 +307,7 @@ export class Simulator implements OnDestroy {
       const got = Object.entries(res.pins).filter(([k]) => this.template().datastreams.some((d) => d.writable && 'V' + d.pin === k.toUpperCase()));
       for (const [k, v] of got) {
         const pin = Number(k.replace(/^V/i, ''));
-        if (this.template().datastreams.some((d) => d.pin === pin)) this.update(pin, { value: v });
+        if (this.template().datastreams.some((d) => d.pin === pin)) { this.update(pin, { value: v }); this.board?.input(pin, v, 'app'); }
       }
       if (got.length) this.push('in', got.map(([k, v]) => `${k}=${v}`).join('  '));
     } catch (e) {

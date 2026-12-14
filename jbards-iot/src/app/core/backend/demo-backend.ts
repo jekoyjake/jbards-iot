@@ -195,12 +195,15 @@ export class DemoBackend implements IotBackend {
     this.simulated.set(d.id, Date.now());
     if (d.status !== 'online') this.setStatus(d.id, 'online');
     d.lastSeenAt = new Date().toISOString();
+    const last = this.simSent.get(d.id) ?? {};
     for (const [k, v] of Object.entries(values)) {
       const pin = Number(k.replace(/^V/i, ''));
-      if (Number.isInteger(pin) && pin >= 0 && pin <= 255) this.applyPin(d.id, pin, String(v), 'device');
+      if (!Number.isInteger(pin) || pin < 0 || pin > 255) continue;
+      this.applyPin(d.id, pin, String(v), 'device');
+      last[pin] = String(v);   // the board's own values aren't sent back to it
     }
     // Writable datastreams the app changed since the last sync.
-    const st = this.db.state[d.id] ?? {}, last = this.simSent.get(d.id) ?? {}, pins: Record<string, string> = {};
+    const st = this.db.state[d.id] ?? {}, pins: Record<string, string> = {};
     for (const ds of this.templateOf(d.id)?.datastreams ?? []) {
       if (!ds.writable || st[ds.pin] === undefined) continue;
       if (last[ds.pin] !== st[ds.pin]) pins['V' + ds.pin] = st[ds.pin];
