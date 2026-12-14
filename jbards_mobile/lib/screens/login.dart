@@ -42,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     width: 64, height: 64, alignment: Alignment.center,
                     margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [cPrimary, Color(0xFF8B5CF6)])),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), color: cPrimary),
                     child: const Text('J', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: cBg)),
                   ),
                   Text('JBards IoT', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),

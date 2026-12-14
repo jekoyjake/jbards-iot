@@ -32,7 +32,7 @@ export class TemplateEditor {
   protected readonly hardware = HARDWARE;
   protected readonly dataTypes: DataType[] = ['double', 'int', 'bool', 'string', 'color', 'location'];
   protected readonly icons = ['chip', 'leaf', 'bolt', 'wind', 'thermo', 'droplet', 'home', 'shield', 'bulb', 'activity', 'globe', 'cpu'];
-  protected readonly colors = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a3e635'];
+  protected readonly colors = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429', '#e5484d', '#8e6cf0', '#14b8a6', '#a3a098'];
 
   protected readonly tab = signal<Tab>('dashboard');
   protected readonly draft = signal<Template | null>(null);
@@ -40,7 +40,7 @@ export class TemplateEditor {
   protected readonly saving = signal(false);
   private readonly history: Template[] = [];
 
-  protected readonly source = computed(() => this.store.templateMap().get(this.id()) ?? null);
+  protected readonly source = computed(() => { const t = this.store.templateMap().get(this.id()); return t && !t.shared ? t : null; });
   protected readonly dirty = computed(() => {
     const d = this.draft(), s = this.source();
     return !!d && !!s && JSON.stringify(d) !== JSON.stringify(s);

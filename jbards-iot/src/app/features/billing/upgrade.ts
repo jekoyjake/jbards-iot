@@ -192,7 +192,7 @@ import { TimeAgoPipe } from '../../shared/time-ago';
     .grow { flex: 1; min-width: 0; }
     .note-card { display: flex; gap: 8px; align-items: center; }
     .step { display: flex; gap: 10px; align-items: center; margin: var(--sp-2) 0 0; font-size: var(--fs-md, 15px); }
-    .step span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--font-mono); background: var(--grad-brand); color: #04121a; }
+    .step span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--font-mono); background: var(--c-primary); color: var(--c-on-primary); }
     .prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--sp-2); }
     .price { position: relative; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md);
       border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); cursor: pointer; text-align: left; }

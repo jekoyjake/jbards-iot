@@ -2,8 +2,7 @@ import { InjectionToken } from '@angular/core';
 import { SUPABASE_DEFAULTS } from '../config';
 import { PlanInfo, PlanName } from '../plans';
 import {
-  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile,
-} from '../models';
+  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Automation, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, DeviceShare, ShareRole, IoModule, NetTestResult, NetRun, HookInfo, HookLogEntry, SmsLogEntry, SecretInfo } from '../models';
 
 /** Realtime change pushed from the backend to the store. */
 export type LiveChange =
@@ -41,6 +40,29 @@ export interface IotBackend {
   updateDevice(d: Device): Promise<Device>;
   deleteDevice(id: string): Promise<void>;
   rotateToken(id: string): Promise<Device>;
+
+  /* Sharing (owner: list / share / change / remove; shared user: leave) */
+  listShares(deviceId: string): Promise<DeviceShare[]>;
+  shareDevice(deviceId: string, email: string, role: ShareRole): Promise<DeviceShare>;
+  updateShare(id: string, role: ShareRole): Promise<void>;
+  removeShare(id: string): Promise<void>;
+  leaveDevice(deviceId: string): Promise<void>;
+
+  /** Virtual device: syncs like a board with this token (values out, app changes back). */
+  simSync(token: string, values: Record<string, string>, since: string | null): Promise<{ serverTime: string; pins: Record<string, string> }>;
+
+  /* Internet modules */
+  netTest(module: IoModule): Promise<NetTestResult>;
+  netRuns(templateId: string): Promise<NetRun[]>;
+  hookList(templateId: string): Promise<HookInfo[]>;
+  /** Creates the module's webhook URL, or gives it a new secret. The secret is shown once. */
+  hookSetup(templateId: string, moduleId: string): Promise<{ hook: HookInfo; secret: string }>;
+  hookLog(hookId: string): Promise<HookLogEntry[]>;
+  smsLog(limit?: number): Promise<SmsLogEntry[]>;
+  /* Secrets (values can't be read back) */
+  listSecrets(): Promise<SecretInfo[]>;
+  saveSecret(name: string, value: string): Promise<void>;
+  deleteSecret(name: string): Promise<void>;
 
   // live state
   loadState(): Promise<Record<string, Record<number, string>>>;

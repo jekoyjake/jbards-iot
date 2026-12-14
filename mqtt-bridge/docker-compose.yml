@@ -1,0 +1,12 @@
+# JBards IoT MQTT broker.  cp .env.example .env  →  fill it in  →  docker compose up -d
+services:
+  mqtt:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "1883:1883"   # plain MQTT: close this port on public servers, use 8883
+      - "8883:8883"   # MQTT over TLS (needs TLS_CERT / TLS_KEY)
+      - "8080:8080"   # MQTT over WebSocket at /mqtt (put it behind your https proxy)
+    volumes:
+      - ./certs:/certs:ro

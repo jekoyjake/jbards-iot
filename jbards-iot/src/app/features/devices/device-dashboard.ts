@@ -71,7 +71,7 @@ const LAST = 'jb.dash.device';
     :host { display: block; min-height: 100dvh; background: var(--bg); }
     .dash { min-height: 100dvh; display: flex; flex-direction: column; }
     .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--sp-2, 8px);
-      padding: 8px 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px);
+      padding: 8px 12px; background: var(--surface);
       border-bottom: 1px solid var(--border); }
     .pick { width: auto; min-width: 160px; max-width: 50vw; }
     .grow { flex: 1; }

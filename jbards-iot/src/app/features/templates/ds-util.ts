@@ -1,6 +1,6 @@
 import { DataType, Datastream, Template } from '../../core/models';
 
-const COLORS = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a3e635'];
+const COLORS = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429', '#e5484d', '#8e6cf0', '#14b8a6', '#a3a098'];
 
 /** "Temperature 1", "Temperature 2"…: the first number no other datastream uses. */
 export function uniqueDsName(t: Template, base: string, self?: Datastream) {

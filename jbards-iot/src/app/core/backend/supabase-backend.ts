@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import {
-  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Device, DeviceEvent, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
+  AdminLogEntry, AdminStats, AdminUser, AgentMessage, AgentReply, AgentRequest, ApiToken, Automation, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, Device, DeviceEvent, DeviceShare, ShareRole, HookInfo, HookLogEntry, IoModule, NetRun, NetTestResult, SecretInfo, SmsLogEntry, Template, TelemetryPoint, UserProfile, newApiToken, newAppKey,
 } from '../models';
 import { IotBackend, LiveChange, SupabaseSettings } from './backend';
 import { PLAN_LIMITS, PlanInfo, planInfo, PlanName } from '../plans';
@@ -25,6 +25,9 @@ const toDevice = (r: Row): Device => ({
   lastSeenAt: r['last_seen_at'], firmwareVersion: r['firmware_version'], chip: r['chip'] ?? null, ip: r['ip'],
   lat: r['lat'], lng: r['lng'], tags: r['tags'] ?? [], createdAt: r['created_at'],
   ...(r['contacts'] !== undefined ? { contacts: r['contacts'] ?? {} } : {}),   // once the database has the column
+});
+const toShare = (r: Row): DeviceShare => ({
+  id: r['id'], deviceId: r['device_id'], email: r['email'], role: r['role'], createdAt: r['created_at'],
 });
 const toEvent = (r: Row): DeviceEvent => ({
   id: r['id'], deviceId: r['device_id'], level: r['level'], code: r['code'], message: r['message'],
@@ -123,7 +126,10 @@ export class SupabaseBackend implements IotBackend {
 
   /* ---------- templates ---------- */
   async listTemplates() {
-    return check(await this.sb.from('templates').select('*').order('created_at')).map(toTemplate);
+    const own = check(await this.sb.from('templates').select('*').order('created_at')).map(toTemplate);
+    const shared = await this.sb.rpc('jb_shared_templates');   // not there before migration 0013: ignore
+    const extra = ((shared.data ?? []) as Row[]).map((r) => ({ ...toTemplate(r), shared: true }));
+    return [...own, ...extra.filter((t) => !own.some((o) => o.id === t.id))];
   }
   async saveTemplate(t: Template) {
     return toTemplate(check(await this.sb.from('templates').upsert(fromTemplate(t)).select().single()));
@@ -138,7 +144,89 @@ export class SupabaseBackend implements IotBackend {
 
   /* ---------- devices ---------- */
   async listDevices() {
-    return check(await this.sb.from('devices').select('*').order('created_at')).map(toDevice);
+    const own = check(await this.sb.from('devices').select('*').order('created_at')).map(toDevice);
+    const shared = await this.sb.rpc('jb_shared_devices');
+    const extra = ((shared.data ?? []) as Row[]).map((r): Device => ({
+      ...toDevice({ ...r, auth_token: '' }), sharedRole: r['shared_role'], sharedBy: r['shared_by'] ?? '',
+    }));
+    return [...own, ...extra.filter((d) => !own.some((o) => o.id === d.id))];
+  }
+
+  /* ---------- virtual device ---------- */
+  async simSync(token: string, values: Record<string, string>, since: string | null) {
+    const { data, error } = await this.sb.rpc('device_sync', { p_token: token, p_values: values, p_since: since, p_meta: {} });
+    if (error) throw new Error(error.code === '28000' ? 'The board token changed: open the simulator again.' : error.message);
+    return { serverTime: data.server_time as string, pins: (data.pins ?? {}) as Record<string, string> };
+  }
+
+  /* ---------- Internet modules ---------- */
+  private fnUrl(path: string) { return `${this.settings.url.replace(/\/$/, '')}/functions/v1/${path}`; }
+  async netTest(module: IoModule): Promise<NetTestResult> {
+    const { data: s } = await this.sb.auth.getSession();
+    if (!s.session) throw new Error('Please sign in again.');
+    const res = await fetch(this.fnUrl('net/test'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session.access_token}`, apikey: this.settings.anonKey },
+      body: JSON.stringify({ module }),
+    }).catch(() => { throw new Error('Could not reach the server.'); });
+    if (res.status === 404) throw new Error('The Internet modules are not installed on the server yet. The owner must run: supabase functions deploy net --no-verify-jwt');
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.error ?? `Server error ${res.status}`);
+    return body as NetTestResult;
+  }
+  async netRuns(templateId: string): Promise<NetRun[]> {
+    const { data } = await this.sb.from('jb_net_runs').select('module_id,last_run_at,next_run_at,status,ms,fails').eq('template_id', templateId);
+    return ((data ?? []) as Row[]).map((r) => ({ moduleId: r['module_id'], lastRunAt: r['last_run_at'], nextRunAt: r['next_run_at'], status: r['status'], ms: r['ms'], fails: r['fails'] }));
+  }
+  private toHook = (r: Row): HookInfo => ({ id: r['id'], moduleId: r['module_id'], url: this.fnUrl('net/hook/' + r['id']), lastAt: r['last_at'] ?? null, lastStatus: r['last_status'] ?? null });
+  async hookList(templateId: string): Promise<HookInfo[]> {
+    const { data } = await this.sb.from('jb_hooks').select('id,module_id,last_at,last_status').eq('template_id', templateId);
+    return ((data ?? []) as Row[]).map(this.toHook);
+  }
+  async hookSetup(templateId: string, moduleId: string) {
+    const { data, error } = await this.sb.rpc('jb_hook_setup', { p_template: templateId, p_module: moduleId });
+    if (error) throw new Error(error.message.replace(/^PLAN_LIMIT: /, ''));
+    return { hook: this.toHook({ id: data.id, module_id: moduleId }), secret: data.secret as string };
+  }
+  async hookLog(hookId: string): Promise<HookLogEntry[]> {
+    const { data } = await this.sb.from('jb_hook_log').select('at,status,note').eq('hook_id', hookId).order('at', { ascending: false }).limit(20);
+    return (data ?? []) as HookLogEntry[];
+  }
+  async smsLog(limit = 50): Promise<SmsLogEntry[]> {
+    const { data } = await this.sb.from('jb_sms_outbox').select('id,device_id,phone,kind,status,error,created_at,sent_at').order('created_at', { ascending: false }).limit(limit);
+    return ((data ?? []) as Row[]).map((r) => ({ id: r['id'], deviceId: r['device_id'], phone: r['phone'], kind: r['kind'], status: r['status'], error: r['error'], createdAt: r['created_at'], sentAt: r['sent_at'] }));
+  }
+  async listSecrets(): Promise<SecretInfo[]> {
+    const { data, error } = await this.sb.from('jb_secrets').select('name,updated_at').order('name');
+    if (error) return [];
+    return ((data ?? []) as Row[]).map((r) => ({ name: r['name'], updatedAt: r['updated_at'] }));
+  }
+  async saveSecret(name: string, value: string) {
+    const existing = await this.sb.from('jb_secrets').select('id').eq('name', name).maybeSingle();
+    if (existing.data) check(await this.sb.from('jb_secrets').update({ value, updated_at: new Date().toISOString() }).eq('name', name));
+    else check(await this.sb.from('jb_secrets').insert({ name, value }));
+  }
+  async deleteSecret(name: string) {
+    check(await this.sb.from('jb_secrets').delete().eq('name', name));
+  }
+
+  /* ---------- sharing ---------- */
+  async listShares(deviceId: string) {
+    return (check(await this.sb.rpc('jb_device_shares', { p_device: deviceId })) as Row[]).map(toShare);
+  }
+  async shareDevice(deviceId: string, email: string, role: ShareRole) {
+    const { data, error } = await this.sb.from('device_shares').insert({ device_id: deviceId, email, role }).select().single();
+    if (error) throw new Error(error.code === '23505' ? 'This device is already shared with that email.' : error.message.replace(/^PLAN_LIMIT: /, ''));
+    return toShare(data as Row);
+  }
+  async updateShare(id: string, role: ShareRole) {
+    check(await this.sb.from('device_shares').update({ role }).eq('id', id));
+  }
+  async removeShare(id: string) {
+    check(await this.sb.from('device_shares').delete().eq('id', id));
+  }
+  async leaveDevice(deviceId: string) {
+    check(await this.sb.from('device_shares').delete().eq('device_id', deviceId));
   }
   async createDevice(templateId: string, name: string, tags: string[]) {
     return toDevice(check(await this.sb.from('devices').insert({ template_id: templateId, name, tags }).select().single()));

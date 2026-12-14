@@ -110,7 +110,7 @@ export class Overview {
       const ds = t?.datastreams.find((s) => ['double', 'int'].includes(s.dataType) && !s.writable);
       const raw = ds ? state[device.id]?.[ds.pin] : undefined;
       return {
-        device, template: t?.name ?? 'Unknown project', icon: t?.icon ?? 'chip', color: t?.color ?? '#22d3ee',
+        device, template: t?.name ?? 'Unknown project', icon: t?.icon ?? 'chip', color: t?.color ?? '#ff5b1f',
         metric: ds ? {
           name: ds.name, unit: ds.unit ?? '', spark: sparks[`${device.id}:${ds.pin}`] ?? [],
           value: raw === undefined ? '—' : Number(raw).toFixed(ds.decimals ?? 0),

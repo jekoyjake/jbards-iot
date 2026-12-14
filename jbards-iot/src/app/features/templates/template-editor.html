@@ -58,7 +58,7 @@
                     @for (d of t.datastreams; track d.pin) {
                       @if (d.dataType === 'int' || d.dataType === 'double' || d.dataType === 'bool') {
                         <label class="check"><input type="checkbox" [checked]="w.pins?.includes(d.pin)" (change)="toggleChartPin(d.pin, $any($event.target).checked)" />
-                          <i [style.background]="d.color || '#22d3ee'"></i> V{{ d.pin }} · {{ d.name }}</label>
+                          <i [style.background]="d.color || '#ff5b1f'"></i> V{{ d.pin }} · {{ d.name }}</label>
                       }
                     }
                   </div>
@@ -138,7 +138,7 @@
                     <td><input class="input mono" type="number" [value]="d.max ?? ''" (change)="updateDs(i, { max: num($any($event.target).value) })" aria-label="Max" /></td>
                     <td><input class="input" [value]="d.unit ?? ''" (change)="updateDs(i, { unit: $any($event.target).value })" aria-label="Unit" style="width:80px" /></td>
                     <td><input class="input mono" type="number" min="0" max="6" [value]="d.decimals ?? ''" (change)="updateDs(i, { decimals: num($any($event.target).value) })" aria-label="Decimals" style="width:64px" /></td>
-                    <td><input type="color" class="swatch" [value]="d.color || '#22d3ee'" (change)="updateDs(i, { color: $any($event.target).value })" aria-label="Color" /></td>
+                    <td><input type="color" class="swatch" [value]="d.color || '#ff5b1f'" (change)="updateDs(i, { color: $any($event.target).value })" aria-label="Color" /></td>
                     <td><button class="switch" role="switch" [attr.aria-checked]="!!d.writable" (click)="updateDs(i, { writable: !d.writable })" aria-label="Writable"></button></td>
                     <td><button class="btn ghost sm icon" (click)="removeDs(i)" aria-label="Delete datastream"><jb-icon name="trash" [size]="14" /></button></td>
                   </tr>

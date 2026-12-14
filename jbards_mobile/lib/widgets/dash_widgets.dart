@@ -258,7 +258,7 @@ class _ColorW extends StatelessWidget {
   static const swatches = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#ffffff', '#000000'];
   @override
   Widget build(BuildContext context) {
-    final cur = hexColor(value, const Color(0xFF8B5CF6));
+    final cur = hexColor(value, const Color(0xFF3D7BF7));
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Container(
         width: 48, height: 48,

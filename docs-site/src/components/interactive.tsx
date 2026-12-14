@@ -26,12 +26,12 @@ export function FlowDiagram() {
 
 /* ---------------- Pin playground ---------------- */
 const PIN_USES = [
-  { mode: 'Output', ex: 'Relay, LED, pump', color: '#22d3ee' },
-  { mode: 'Input', ex: 'Button, door switch, PIR', color: '#a78bfa' },
+  { mode: 'Output', ex: 'Relay, LED, pump', color: '#ff5b1f' },
+  { mode: 'Input', ex: 'Button, door switch, PIR', color: '#3d7bf7' },
   { mode: 'Analog', ex: 'Soil moisture, LDR, pot', color: '#34d399' },
   { mode: 'Dimmer (PWM)', ex: 'LED brightness, fan speed', color: '#fbbf24' },
-  { mode: 'Servo', ex: 'SG90, MG996R (0–180°)', color: '#fb923c' },
-  { mode: 'DHT11 / DHT22', ex: 'Temperature + humidity', color: '#f472b6' },
+  { mode: 'Servo', ex: 'SG90, MG996R (0–180°)', color: '#14b8a6' },
+  { mode: 'DHT11 / DHT22', ex: 'Temperature + humidity', color: '#8e6cf0' },
 ];
 const GPIOS = [4, 5, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
 
@@ -130,7 +130,7 @@ export function WidgetGallery() {
         <h6>Gauge</h6>
         <svg viewBox="0 0 100 70" width="110">
           <path d="M10 60 A40 40 0 1 1 90 60" fill="none" stroke="#1e293b" strokeWidth="8" strokeLinecap="round" />
-          <path d="M10 60 A40 40 0 1 1 90 60" fill="none" stroke={temp > 30 ? '#f87171' : '#f472b6'} strokeWidth="8" strokeLinecap="round" pathLength={100} strokeDasharray={`${arc * 100} 100`} />
+          <path d="M10 60 A40 40 0 1 1 90 60" fill="none" stroke={temp > 30 ? '#e5484d' : '#ff5b1f'} strokeWidth="8" strokeLinecap="round" pathLength={100} strokeDasharray={`${arc * 100} 100`} />
           <text x="50" y="52" textAnchor="middle" fill="currentColor" fontSize="16" fontWeight="800">{temp.toFixed(1)}</text>
         </svg>
         <span>°C, live</span>
@@ -178,6 +178,8 @@ export const MODULES: { name: string; group: string; pro?: boolean; uno?: boolea
   { name: 'SIM800L / SIM900 (GSM)', group: 'Phone & storage', pro: true }, { name: 'microSD card logger', group: 'Phone & storage' },
   { name: 'ESP-NOW (board to board)', group: 'Wireless', pro: true }, { name: 'LoRa (SX1276 / RA-02)', group: 'Wireless', pro: true }, { name: 'nRF24L01 2.4 GHz', group: 'Wireless', pro: true },
   { name: 'Camera (ESP32-CAM)', group: 'Camera' },
+  { name: 'Web API (fetch a URL)', group: 'Internet' },
+  { name: 'Incoming webhook', group: 'Internet', pro: true },
   { name: 'Custom serial (UART / RS485)', group: 'Custom', pro: true }, { name: 'Custom I2C device', group: 'Custom', pro: true }, { name: 'Custom SPI device', group: 'Custom', pro: true },
 ];
 
@@ -213,6 +215,9 @@ export function PlanCompare() {
     ['Dashboards, Logic, Automations', '✓', '✓'],
     ['Camera photos', '100 a day, kept 1 day', '2,000 a day, kept 30 days'],
     ['Motors, GSM, radios, custom modules', '—', '✓'],
+    ['Web API modules per project', '2 (presets, every 15 min+)', '20 (any URL, every 1 min+)'],
+    ['Incoming webhooks, SMS through your board', '—', '✓'],
+    ['Share a device', '3 people', '25 people'],
     ['AI agent', '—', '10M tokens a day'],
   ];
   return (

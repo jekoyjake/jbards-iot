@@ -41,7 +41,7 @@ Module* makeModule(const char* t) {
   if (!strcmp(t, "dfplayer")) return new DfPlayerModule();
   if (!strcmp(t, "ir_tx")) return new IrTxModule();
   if (!strcmp(t, "rf433_tx")) return new Rf433TxModule();
-  if (!strcmp(t, "gsm")) return new GsmModule();
+  if (!strcmp(t, "gsm")) { GsmModule* g = new GsmModule(); if (!gsmMod) gsmMod = g; return g; }
   if (!strcmp(t, "sdcard")) return new SdModule();
   if (!strcmp(t, "espnow")) return new EspNowModule();
   if (!strcmp(t, "lora")) return new LoraModule();

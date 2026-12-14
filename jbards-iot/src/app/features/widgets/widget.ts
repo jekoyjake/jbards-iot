@@ -75,17 +75,17 @@ import { CameraWidget, ChartWidget, MapWidget, TerminalWidget } from './widget-p
         }
         @case ('color') {
           <div class="color">
-            <div class="swatch" [style.background]="raw() || '#8b5cf6'" [style.box-shadow]="'0 0 40px ' + (raw() || '#8b5cf6')"></div>
+            <div class="swatch" [style.background]="raw() || '#3d7bf7'" ></div>
             <div class="presets">
               @for (c of presets; track c) {
                 <button [style.background]="c" [class.on]="raw() === c" [attr.aria-label]="'Set colour ' + c" (click)="write(c)"></button>
               }
               <label class="custom" aria-label="Custom colour">
-                <input type="color" [value]="raw() || '#8b5cf6'" (change)="write($any($event.target).value)" [disabled]="preview()" />
+                <input type="color" [value]="raw() || '#3d7bf7'" (change)="write($any($event.target).value)" [disabled]="preview()" />
                 <jb-icon name="plus" [size]="14" />
               </label>
             </div>
-            <span class="mono text-xs muted">{{ raw() || '#8b5cf6' }}</span>
+            <span class="mono text-xs muted">{{ raw() || '#3d7bf7' }}</span>
           </div>
         }
         @case ('chart') {
@@ -123,13 +123,13 @@ export class WidgetView implements OnDestroy {
   readonly preview = input(false);
 
   private readonly store = inject(IotStore);
-  protected readonly presets = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#ffffff'];
+  protected readonly presets = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429', '#e5484d', '#8e6cf0', '#ffffff'];
 
   protected readonly ds = computed<Datastream | undefined>(() => {
     const pin = this.widget().pin ?? this.widget().pins?.[0];
     return this.template().datastreams.find((d) => d.pin === pin);
   });
-  protected readonly accent = computed(() => this.ds()?.color || this.template().color || '#22d3ee');
+  protected readonly accent = computed(() => this.ds()?.color || this.template().color || '#ff5b1f');
   protected readonly raw = computed(() => {
     const d = this.device();
     if (!d) return this.previewValue();
@@ -170,7 +170,7 @@ export class WidgetView implements OnDestroy {
     const ds = this.ds();
     if (!ds) return undefined;
     if (ds.dataType === 'bool') return '1';
-    if (ds.dataType === 'color') return ds.defaultValue ?? '#8b5cf6';
+    if (ds.dataType === 'color') return ds.defaultValue ?? '#3d7bf7';
     if (ds.dataType === 'string') return 'Hello';
     const min = ds.min ?? 0, max = ds.max ?? 100;
     return (min + (max - min) * 0.62).toFixed(ds.decimals ?? 0);

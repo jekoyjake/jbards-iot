@@ -1,9 +1,11 @@
 import {
+  DeviceShare, ShareRole, HookInfo, HookLogEntry, IoModule, NetRun, NetTestResult, SecretInfo, SmsLogEntry,
   AdminLogEntry, AdminStats, AdminUser, AgentReply, AgentRequest, ApiToken, Automation, BillingSettings, Payment, Photo, PaymentRequest, PaymentStatus, AutomationAction, CompareOp, Device, DeviceEvent, EventLevel, Template, TelemetryPoint, UserProfile,
   generateToken, newApiToken, newAppId, newAppKey, uid,
 } from '../models';
 import { IotBackend, LiveChange } from './backend';
 import { demoSeed } from './demo-seed';
+import { PRESETS, mapValues } from '../net-presets';
 import { PlanName, planInfo } from '../plans';
 
 interface DemoDb {
@@ -18,6 +20,9 @@ interface DemoDb {
   billing?: BillingSettings;
   payments?: Payment[];
   adminLog?: AdminLogEntry[];
+  shares?: DeviceShare[];
+  secrets?: SecretInfo[];
+  hooks?: HookInfo[];
 }
 
 /** Demo payment accounts (not real: for trying the flow). */
@@ -179,6 +184,103 @@ export class DemoBackend implements IotBackend {
     this.event('warning', 'TOKEN_ROTATED', `Auth token for ${d.name} was regenerated. Re-flash the device.`, id);
     return this.delay(d);
   }
+
+  /* ---------- virtual device (demo) ---------- */
+  /** Devices driven by the simulator (the demo's own sensor drift leaves them alone). */
+  private readonly simulated = new Map<string, number>();
+  private readonly simSent = new Map<string, Record<number, string>>();
+  async simSync(token: string, values: Record<string, string>, _since: string | null) {
+    const d = this.db.devices.find((x) => x.authToken === token);
+    if (!d) throw new Error('The board token changed: open the simulator again.');
+    this.simulated.set(d.id, Date.now());
+    if (d.status !== 'online') this.setStatus(d.id, 'online');
+    d.lastSeenAt = new Date().toISOString();
+    for (const [k, v] of Object.entries(values)) {
+      const pin = Number(k.replace(/^V/i, ''));
+      if (Number.isInteger(pin) && pin >= 0 && pin <= 255) this.applyPin(d.id, pin, String(v), 'device');
+    }
+    // Writable datastreams the app changed since the last sync.
+    const st = this.db.state[d.id] ?? {}, last = this.simSent.get(d.id) ?? {}, pins: Record<string, string> = {};
+    for (const ds of this.templateOf(d.id)?.datastreams ?? []) {
+      if (!ds.writable || st[ds.pin] === undefined) continue;
+      if (last[ds.pin] !== st[ds.pin]) pins['V' + ds.pin] = st[ds.pin];
+      last[ds.pin] = st[ds.pin];
+    }
+    this.simSent.set(d.id, last);
+    return this.delay({ serverTime: new Date().toISOString(), pins }, 80);
+  }
+
+  /* ---------- Internet modules (demo: presets are fetched straight from the browser) ---------- */
+  async netTest(module: IoModule): Promise<NetTestResult> {
+    const o = module.opt ?? {};
+    if ((o['preset'] ?? 'weather') === 'custom') {
+      return { ok: false, status: 'Demo mode can only test the presets (custom URLs run on the server)', ms: 0, http: null, values: {}, json: null, text: null };
+    }
+    const p = PRESETS.find((x) => x.id === (o['preset'] ?? 'weather')) ?? PRESETS[0];
+    const t0 = performance.now();
+    try {
+      const res = await fetch(p.url(o));
+      const json = await res.json();
+      const { values, missing } = mapValues(json, module.map ?? []);
+      return { ok: res.ok, status: res.ok ? (missing.length ? 'ok, missing: ' + missing.join(', ') : 'ok') : 'error: ' + res.status, ms: Math.round(performance.now() - t0), http: res.status, values, json, text: null };
+    } catch (e) {
+      return { ok: false, status: 'error: ' + (e as Error).message, ms: Math.round(performance.now() - t0), http: null, values: {}, json: null, text: null };
+    }
+  }
+  netRuns(): Promise<NetRun[]> { return this.delay([]); }
+  private get hooks() { return (this.db.hooks ??= []); }
+  hookList(templateId: string) { return this.delay(this.hooks.filter((h) => h.url.includes(templateId.slice(0, 6)))); }
+  async hookSetup(templateId: string, moduleId: string) {
+    let hook = this.hooks.find((h) => h.moduleId === moduleId && h.url.includes(templateId.slice(0, 6)));
+    if (!hook) {
+      const id = templateId.slice(0, 6).replace(/[^A-Za-z0-9]/g, 'x') + generateToken().slice(0, 22);
+      hook = { id, moduleId, url: `https://demo.jbards.local/functions/v1/net/hook/${id}?t=${templateId.slice(0, 6)}`, lastAt: null, lastStatus: null };
+      this.hooks.push(hook);
+      this.persist();
+    }
+    return this.delay({ hook, secret: 'v1,whsec_' + btoa(generateToken().slice(0, 24)) });
+  }
+  hookLog(): Promise<HookLogEntry[]> { return this.delay([]); }
+  smsLog(): Promise<SmsLogEntry[]> { return this.delay([]); }
+  private get secretList() { return (this.db.secrets ??= []); }
+  listSecrets() { return this.delay([...this.secretList]); }
+  async saveSecret(name: string, _value: string) {
+    if (!/^[A-Z][A-Z0-9_]{0,39}$/.test(name)) throw new Error('Use capital letters, numbers and _ (like WEATHER_KEY)');
+    this.db.secrets = [...this.secretList.filter((s) => s.name !== name), { name, updatedAt: new Date().toISOString() }].sort((a, b) => a.name.localeCompare(b.name));
+    this.persist();
+    await this.delay(null);
+  }
+  async deleteSecret(name: string) {
+    this.db.secrets = this.secretList.filter((s) => s.name !== name);
+    this.persist();
+    await this.delay(null);
+  }
+
+  /* ---------- sharing (demo: kept in this browser) ---------- */
+  private get shares() { return (this.db.shares ??= []); }
+  listShares(deviceId: string) { return this.delay(this.shares.filter((s) => s.deviceId === deviceId)); }
+  async shareDevice(deviceId: string, email: string, role: ShareRole) {
+    const e = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('Enter a valid email address.');
+    if (this.shares.some((s) => s.deviceId === deviceId && s.email === e)) throw new Error('This device is already shared with that email.');
+    const max = (this.db.plan ?? 'free') === 'pro' ? 25 : 3;
+    if (this.shares.filter((s) => s.deviceId === deviceId).length >= max) throw new Error(`This device is already shared with ${max} people (the most on your plan)`);
+    const share: DeviceShare = { id: crypto.randomUUID(), deviceId, email: e, role, createdAt: new Date().toISOString() };
+    this.shares.push(share);
+    this.persist();
+    return this.delay(share);
+  }
+  async updateShare(id: string, role: ShareRole) {
+    const s = this.shares.find((x) => x.id === id);
+    if (s) { s.role = role; this.persist(); }
+    await this.delay(null);
+  }
+  async removeShare(id: string) {
+    this.db.shares = this.shares.filter((x) => x.id !== id);
+    this.persist();
+    await this.delay(null);
+  }
+  async leaveDevice(deviceId: string) { await this.removeShare(this.shares.find((s) => s.deviceId === deviceId)?.id ?? ''); }
 
   /* ---------- state ---------- */
   loadState() { return this.delay(this.db.state, 60); }
@@ -477,6 +579,7 @@ export class DemoBackend implements IotBackend {
     for (const act of a.actions as AutomationAction[]) {
       if (act.type === 'set_pin') this.applyPin(act.deviceId, act.pin, act.value, 'automation', depth + 1);
       else if (act.type === 'notify') this.event(act.level, 'AUTOMATION', act.message || a.name, deviceId);
+      else if (act.type === 'sms') this.event('info', 'SMS_QUEUED', `Demo: an SMS to ${act.to} would be sent by the board's GSM module`, deviceId);
       else if (act.type === 'webhook') {
         fetch(act.url, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ automation: a.name, firedAt: a.lastTriggeredAt }) })
           .catch(() => this.event('warning', 'WEBHOOK_FAILED', `Webhook for "${a.name}" failed`, deviceId));
@@ -503,6 +606,7 @@ export class DemoBackend implements IotBackend {
   private tick() {
     for (const d of this.db.devices) {
       if (d.status !== 'online') continue;
+      if (Date.now() - (this.simulated.get(d.id) ?? 0) < 15_000) continue;   // the simulator drives it
       d.lastSeenAt = new Date().toISOString();
       const tpl = this.templateOf(d.id);
       if (!tpl) continue;
@@ -593,7 +697,7 @@ function drawDemoFrame(name: string, live: boolean): string {
   g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 440, 640, 40);
   g.fillStyle = '#fff'; g.font = '20px monospace';
   g.fillText(`${name} · ${new Date().toLocaleTimeString()}`, 14, 467);
-  g.fillStyle = live ? '#ef4444' : '#22d3ee';
+  g.fillStyle = live ? '#ef4444' : '#ff5b1f';
   g.fillText(live ? '● LIVE (demo)' : 'DEMO PHOTO', 470, 30);
   return c.toDataURL('image/jpeg', 0.8);
 }

@@ -13,11 +13,12 @@ import { ThemeService } from '../../core/services/theme';
 import { ToastService } from '../../core/services/toast';
 import { Icon } from '../../shared/icon';
 import { UsageBar } from '../../shared/usage-bar';
+import { SecretsCard } from './secrets-card';
 import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
 
 @Component({
   selector: 'jb-settings',
-  imports: [FormsModule, RouterLink, Icon, DatePipe, UsageBar],
+  imports: [FormsModule, RouterLink, Icon, DatePipe, UsageBar, SecretsCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -62,7 +63,7 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
             <div class="card-title"><h3><jb-icon name="key" [size]="16" /> Your App IDs &amp; keys</h3>
               <a class="btn sm" routerLink="/templates"><jb-icon name="layers" [size]="14" /> Projects</a></div>
             <p class="text-sm muted">Each project has its own App ID and App Key. Put them in your board's code and the board adds itself to your account.</p>
-            @for (t of store.templates(); track t.id) {
+            @for (t of store.ownTemplates(); track t.id) {
               <div class="keyrow" [style.--c]="t.color">
                 <jb-icon [name]="t.icon" [size]="18" />
                 <div class="grow"><strong class="truncate">{{ t.name }}</strong><div class="mono text-sm muted">{{ t.appId }}</div></div>
@@ -90,10 +91,12 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
         </form>
         }
 
+        @if (auth.user()) { <jb-secrets-card /> }
+
         <div class="card hud stack" id="ai">
-          <div class="card-title"><h3><jb-icon name="sparkles" [size]="16" /> AI agents (MCP)</h3>
+          <div class="card-title"><h3><jb-icon name="sparkles" [size]="16" /> API keys: AI agents &amp; Developer API</h3>
             <span class="badge info">{{ tokens().length }} {{ tokens().length === 1 ? 'key' : 'keys' }}</span></div>
-          <p class="text-sm muted">Let an AI assistant (Claude, ChatGPT, Cursor…) read and change your projects, devices, datastreams, dashboards, board logic and automations. Give it the server address and an agent key.</p>
+          <p class="text-sm muted">Let an AI assistant (Claude, ChatGPT, Cursor…) read and change your projects, devices, datastreams, dashboards, board logic and automations. Give it the server address and an agent key. The same keys work for the <a routerLink="/developer">Developer REST API</a>.</p>
           @if (store.mode === 'demo') { <div class="note"><jb-icon name="info" [size]="14" /> Demo mode: keys are only listed here. They work once the app is connected to a server.</div> }
           <div class="field"><label>Server address</label>
             <div class="row"><input class="input mono grow" readonly [value]="mcpUrl" aria-label="MCP server address" />
@@ -180,7 +183,7 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
     .keyrow .grow { min-width: 0; display: flex; flex-direction: column; }
     .keyrow .mono { white-space: nowrap; }
     .keyrow .btn { flex: none; }
-    .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 700 var(--fs-lg) var(--font-display); background: var(--grad-brand); color: #04121a; }
+    .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 700 var(--fs-lg) var(--font-display); background: var(--c-primary); color: var(--c-on-primary); }
     .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; align-items: center; }
     .note { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); color: var(--c-info, var(--text-muted)); }
     .newkey { padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--c-success); background: rgba(52, 211, 153, .06); gap: var(--sp-2); }

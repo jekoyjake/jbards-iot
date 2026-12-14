@@ -8,12 +8,14 @@ import { Icon } from '../../shared/icon';
 import { TimeAgoPipe } from '../../shared/time-ago';
 import { DashboardGrid } from '../widgets/dashboard-grid';
 import { ConnectPanel } from './connect-panel';
+import { ShareDialog } from './share-dialog';
+import { Simulator } from './simulator';
 
-type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
+type Tab = 'dashboard' | 'datastreams' | 'connect' | 'simulator' | 'events' | 'settings';
 
 @Component({
   selector: 'jb-device-detail',
-  imports: [FormsModule, RouterLink, Icon, TimeAgoPipe, DashboardGrid, ConnectPanel],
+  imports: [FormsModule, RouterLink, Icon, TimeAgoPipe, DashboardGrid, ConnectPanel, ShareDialog, Simulator],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (device(); as d) {
@@ -24,23 +26,34 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
             <span class="hero-ico" [style.--c]="template()?.color"><jb-icon [name]="template()?.icon ?? 'chip'" [size]="26" /></span>
             <div>
               <div class="row"><h1>{{ d.name }}</h1>
-                <span class="badge" [class]="d.status"><i class="dot" [class.pulse]="d.status === 'online'"></i>{{ d.status }}</span></div>
+                <span class="badge" [class]="d.status"><i class="dot" [class.pulse]="d.status === 'online'"></i>{{ d.status }}</span>
+                @if (d.sharedRole) { <span class="badge info" title="Shared with you by {{ d.sharedBy }}"><jb-icon name="users" [size]="12" /> {{ d.sharedRole }}</span> }</div>
               <p class="row wrap text-sm" style="gap:var(--sp-4)">
-                <span><jb-icon name="layers" [size]="13" /> <a [routerLink]="['/templates', d.templateId]">{{ template()?.name }}</a></span>
+                @if (d.sharedRole) {
+                  <span><jb-icon name="users" [size]="13" /> Shared by {{ d.sharedBy || 'the owner' }}</span>
+                  <span><jb-icon name="layers" [size]="13" /> {{ template()?.name }}</span>
+                } @else {
+                  <span><jb-icon name="layers" [size]="13" /> <a [routerLink]="['/templates', d.templateId]">{{ template()?.name }}</a></span>
+                }
                 <span><jb-icon name="cpu" [size]="13" /> {{ template()?.hardware }}</span>
                 <span><jb-icon name="clock" [size]="13" /> {{ d.lastSeenAt | timeAgo }}</span>
-                <span class="mono"><jb-icon name="globe" [size]="13" /> {{ d.ip ?? '—' }}</span>
+                @if (!d.sharedRole) { <span class="mono"><jb-icon name="globe" [size]="13" /> {{ d.ip ?? '—' }}</span> }
               </p>
             </div>
           </div>
           <div class="row">
             <a class="btn" routerLink="/device/dashboard" [queryParams]="{ id: d.id }" title="This device's widgets only, without the menu"><jb-icon name="maximize" /> Widgets only</a>
-            <a class="btn" [routerLink]="['/templates', d.templateId]"><jb-icon name="edit" /> Edit dashboard</a>
+            @if (d.sharedRole) {
+              <button class="btn" (click)="leave(d)"><jb-icon name="logout" /> Leave</button>
+            } @else {
+              <button class="btn" (click)="sharing.set(true)"><jb-icon name="users" /> Share</button>
+              <a class="btn" [routerLink]="['/templates', d.templateId]"><jb-icon name="edit" /> Edit dashboard</a>
+            }
           </div>
         </div>
 
         <div class="tabs" role="tablist">
-          @for (t of tabs; track t.id) {
+          @for (t of visibleTabs(); track t.id) {
             <button class="tab" role="tab" [class.active]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">{{ t.label }}</button>
           }
         </div>
@@ -50,6 +63,9 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
             @if (d.status === 'offline') {
               <div class="banner"><jb-icon name="wifiOff" /> Device is offline. Controls will be delivered when it reconnects.</div>
             }
+            @if (d.sharedRole === 'viewer') {
+              <div class="banner"><jb-icon name="eye" /> View only: {{ d.sharedBy || 'the owner' }} shared this device with you as a viewer.</div>
+            }
             <jb-dashboard-grid [template]="template()!" [device]="d" />
           }
           @case ('datastreams') {
@@ -58,7 +74,7 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
               <tbody>
                 @for (s of template()!.datastreams; track s.pin) {
                   <tr>
-                    <td><span class="pin" [style.--c]="s.color || '#22d3ee'">V{{ s.pin }}</span></td>
+                    <td><span class="pin" [style.--c]="s.color || '#ff5b1f'">V{{ s.pin }}</span></td>
                     <td><strong>{{ s.name }}</strong></td>
                     <td class="mono text-sm muted">{{ s.dataType }}</td>
                     <td class="mono text-sm muted">{{ s.min ?? '—' }} … {{ s.max ?? '—' }} {{ s.unit }}</td>
@@ -89,6 +105,9 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
                 </div>
               </details>
             </div>
+          }
+          @case ('simulator') {
+            @if (template(); as t) { <jb-simulator [device]="d" [template]="t" /> }
           }
           @case ('events') {
             <div class="card">
@@ -141,6 +160,7 @@ type Tab = 'dashboard' | 'datastreams' | 'connect' | 'events' | 'settings';
           }
         }
       </div>
+      @if (sharing()) { <jb-share-dialog [device]="d" (closed)="sharing.set(false)" /> }
     } @else {
       <div class="page"><div class="card empty"><jb-icon name="chip" [size]="36" /><h3>Device not found</h3><a class="btn" routerLink="/devices">Back to devices</a></div></div>
     }`,
@@ -155,9 +175,12 @@ export class DeviceDetail {
 
   protected readonly tabs: { id: Tab; label: string }[] = [
     { id: 'dashboard', label: 'Dashboard' }, { id: 'datastreams', label: 'Datastreams' },
-    { id: 'connect', label: 'Connect hardware' }, { id: 'events', label: 'Events' }, { id: 'settings', label: 'Settings' },
+    { id: 'connect', label: 'Connect hardware' }, { id: 'simulator', label: 'Simulator' }, { id: 'events', label: 'Events' }, { id: 'settings', label: 'Settings' },
   ];
   protected readonly tab = signal<Tab>('dashboard');
+  protected readonly sharing = signal(false);
+  /** People a device is shared with only get the dashboard, datastreams and events. */
+  protected readonly visibleTabs = computed(() => this.device()?.sharedRole ? this.tabs.filter((t) => t.id === 'dashboard' || t.id === 'datastreams' || t.id === 'events') : this.tabs);
   protected readonly showToken = signal(false);
   protected edit = { name: '', tags: '', lat: null as number | null, lng: null as number | null };
   protected numbers: Record<string, string> = {};
@@ -195,6 +218,11 @@ export class DeviceDetail {
       out[n] = num;
     }
     this.store.updateDevice({ ...d, contacts: out });
+  }
+  protected async leave(d: Device) {
+    if (!confirm(`Remove "${d.name}" from your account? ${d.sharedBy || 'The owner'} can share it with you again.`)) return;
+    try { await this.store.leaveDevice(d.id); this.router.navigateByUrl('/devices'); }
+    catch (e) { this.toast.error('Could not leave', (e as Error).message); }
   }
   protected rotate(d: Device) {
     if (confirm(`Reset the token for "${d.name}"? Boards using the App Key reconnect by themselves.`)) this.store.rotateToken(d.id);

@@ -287,7 +287,12 @@ async function checkActions(ctx: Ctx, list: unknown): Promise<Obj[]> {
     } else if (a?.type === 'webhook') {
       if (typeof a.url !== 'string' || !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:[/?#]|$)/i.test(a.url)) fail('A webhook action needs an https:// URL with a public domain name.');
       out.push({ type: 'webhook', url: a.url });
-    } else fail('Action "type" must be set_pin, notify or webhook.');
+    } else if (a?.type === 'sms') {
+      const d = await findDevice(ctx, a.deviceId);
+      const to = String(a.to ?? '').replace(/[\s()-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(to) || typeof a.message !== 'string' || !a.message.trim() || a.message.length > 160) fail('An sms action needs deviceId (a board with a GSM module), to (a phone number) and a message (max 160 characters).');
+      out.push({ type: 'sms', deviceId: d.id, to, message: a.message.trim() });
+    } else fail('Action "type" must be set_pin, notify, webhook or sms.');
   }
   return out;
 }
@@ -341,7 +346,7 @@ const REFERENCE: Record<string, () => unknown> = {
       widget: 'A dashboard tile on a 12-column grid that shows or controls datastreams.',
       hardware_setup: 'Pin setup for the JBards universal firmware: what each GPIO does, add-on modules (displays, sensors, GSM…), the I2C/SPI bus, and board rules (Logic tab). Boards pick up changes within seconds.',
       board_rules: 'Logic that runs on the board itself, offline too: when → only if → do.',
-      automation: 'Logic that runs on the server: datastream threshold, schedule or online/offline triggers → set a value, notify, call a webhook.',
+      automation: 'Logic that runs on the server: datastream threshold, schedule or online/offline triggers → set a value, notify, call a webhook, send an SMS through a GSM board.',
       contacts: 'Project contact names (hardware_setup.contacts) used by SMS / call commands as "@Name"; each device stores the real numbers (update_device contacts).',
     },
     tips: [
@@ -372,6 +377,7 @@ const REFERENCE: Record<string, () => unknown> = {
   modules: () => ({
     shape: '{ id: "m1", type, name?, pins?: { role: gpio }, addr?: I2C address, baud?, opt?: { option: value }, out?: { reading: datastream }, in?: { input: datastream }, every?: seconds, con?: console datastream, group?/share?/recv?: radio links, proto?/init?/polls?/listens?: custom modules }',
     note: 'Use get_reference with topic "module" and module_type for the pins, readings, options and commands of one module.',
+    internet: 'Modules with bus "cloud" run on the server, not the board (no pins). webapi: opt { preset: "weather"|"forecast"|"sun"|"rate"|"quake"|"prayer"|"custom", every: minutes (Free 15+, Pro 1+), lat, lon, base (rate), url/method/body (custom, Pro) }, headers?: [{ name, value }], map: [{ path: "current.temperature_2m", v: datastream, scale? }], out.status, in.fetch. webhook (Pro): opt { mode: "values"|"sms", check: "signed"|"token"|"none", to, text, kind, reply }, map for "values"; the user makes its URL and secret in the app. Secrets: {{secret:NAME}} in url/headers/body, saved by the user in Settings → Secrets.',
     types: catalog.modules.map((m: Obj) => ({ type: m.type, label: m.label, group: m.group, bus: m.bus })),
   }),
   logic: () => ({
@@ -397,6 +403,7 @@ const REFERENCE: Record<string, () => unknown> = {
       set_pin: '{type:"set_pin", deviceId, pin, value: "text"}',
       notify: '{type:"notify", level:"info"|"warning"|"critical", message}',
       webhook: '{type:"webhook", url:"https://…"}',
+      sms: '{type:"sms", deviceId, to:"+639171234567", message} (Pro; the device needs a GSM module and firmware 1.7+)',
     },
     cooldown_sec: 'Minimum seconds between two runs (default 60).',
   }),

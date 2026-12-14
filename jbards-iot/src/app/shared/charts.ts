@@ -26,7 +26,7 @@ export interface Series { name: string; color: string; unit?: string; decimals?:
 })
 export class Sparkline {
   readonly points = input<TelemetryPoint[]>([]);
-  readonly color = input('#22d3ee');
+  readonly color = input('#ff5b1f');
   readonly height = input(36);
   protected readonly gid = 'sg' + Math.random().toString(36).slice(2, 8);
   protected readonly paths = computed(() => {
@@ -76,7 +76,7 @@ export class Gauge {
   readonly max = input(100);
   readonly unit = input('');
   readonly decimals = input(0);
-  readonly color = input('#22d3ee');
+  readonly color = input('#ff5b1f');
   readonly warn = input<number | undefined>(undefined);
   readonly crit = input<number | undefined>(undefined);
   readonly label = input('Gauge');

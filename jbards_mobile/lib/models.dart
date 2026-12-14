@@ -72,8 +72,12 @@ class Device {
   final String id, templateId, name, status;
   final String? lastSeenAt, ip;
   final num? lat, lng;
+  /// 'viewer' or 'editor' when someone else owns the device and shared it with you.
+  final String? sharedRole, sharedBy;
   Device.fromJson(Json j)
-      : id = j['id'],
+      : sharedRole = j['shared_role'],
+        sharedBy = j['shared_by'],
+        id = j['id'],
         templateId = j['template_id'],
         name = j['name'] ?? '',
         status = j['status'] ?? 'offline',
@@ -82,6 +86,7 @@ class Device {
         lat = _num(j['lat']),
         lng = _num(j['lng']);
   bool get online => status == 'online';
+  bool get viewOnly => sharedRole == 'viewer';
 }
 
 /// Widget types the app can add, with their default size on the 12-column grid.

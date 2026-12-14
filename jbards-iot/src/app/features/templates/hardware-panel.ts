@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
-import { PRO_MODULES } from '../../core/plans';
+import { PRO_MODULES, WEBAPI_LIMIT } from '../../core/plans';
 import { IotStore } from '../../core/services/iot-store';
 import { Datastream, HARDWARE, IoConfig, IoMode, IoModule, IoPin, Template, WIDGET_CATALOG, WidgetType } from '../../core/models';
 import { IO_MODES, UNO_MODULES, UNO_PWM, UNO_R4, boardLayout, chipPins, ioMode, isDht, isSensor, pinCaps, pinsVerified } from '../../core/esp32-pins';
@@ -17,13 +17,13 @@ const CONTROL_FOR: Record<IoMode, WidgetType> = {
   out: 'switch', in: 'led', analog: 'gauge', pwm: 'slider', servo: 'slider', dht11: 'gauge', dht22: 'gauge', ds18b20: 'gauge',
 };
 
-const COLORS = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399', '#fbbf24', '#f87171', '#60a5fa', '#a3e635'];
+const COLORS = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429', '#e5484d', '#8e6cf0', '#14b8a6', '#a3a098'];
 const BUS_COLOR = { i2c: '#60a5fa', spi: '#a5b4fc' };
 
 /** What a pin can be used for in the board view's side panel: a pin mode or the status LED (modules open the catalog). */
 type Kind = IoMode | 'led';
 const KINDS: { kind: Kind; label: string; hint: string; color: string; group: string }[] = [
-  { kind: 'out', label: 'Output', hint: 'Relay, LED, buzzer', color: '#22d3ee', group: 'Basic' },
+  { kind: 'out', label: 'Output', hint: 'Relay, LED, buzzer', color: '#ff5b1f', group: 'Basic' },
   { kind: 'in', label: 'Input', hint: 'Button, switch, PIR', color: '#a78bfa', group: 'Basic' },
   { kind: 'analog', label: 'Analog input', hint: 'Potentiometer, soil, light', color: '#34d399', group: 'Basic' },
   { kind: 'pwm', label: 'Dimmer (PWM)', hint: 'LED brightness, fan speed', color: '#fbbf24', group: 'Basic' },
@@ -738,6 +738,12 @@ export class HardwarePanel {
   /** Why a module can't be added from the catalog ("" = it can). */
   private readonly store = inject(IotStore);
   protected readonly pickerBlocked = (d: ModuleDef): string => {
+    const atPin = this.picker()?.pin;
+    if (d.bus === 'cloud') {
+      if (atPin !== null && atPin !== undefined) return 'Uses no pin: add it with "Add module"';
+      if (this.store.limited() && d.type === 'webapi' && this.modules().filter((m) => m.type === 'webapi').length >= WEBAPI_LIMIT.free) return `Free plan: ${WEBAPI_LIMIT.free} Web API modules per project`;
+      return this.store.limited() && PRO_MODULES.has(d.type) ? 'Pro plan: upgrade to add this module' : '';
+    }
     if (this.isUno() && !UNO_MODULES.has(d.type)) return 'Needs an ESP32 board (the UNO R4 runs LCD, OLED, HC-SR04 and buzzer)';
     if (d.type === 'camera' && !['ESP32-CAM', 'ESP32-S3'].includes(this.template().hardware))
       return 'A camera is its own board: make a project for the ESP32-CAM. Other boards can ask it for a photo with an Automation';
@@ -830,8 +836,9 @@ export class HardwarePanel {
   }
 
   /** Adds a module from the catalog: picks pins (GPIO `pin` first, if given), sets up its bus and its datastreams. */
-  protected addModule(type: string, pin: number | null) {
+  protected addModule(type: string, at: number | null) {
     this.picker.set(null);
+    const pin = moduleDef(type).bus === 'cloud' ? null : at;
     const d = moduleDef(type), chip = this.chip();
     let id = '';
     this.change((io, t) => {
@@ -845,6 +852,14 @@ export class HardwarePanel {
       if (d.every) m.every = d.every;
       if (type === 'custom_uart') { m.proto = 'line'; m.eol = '\r\n'; }
       if (d.link) m.group = 'home';
+      if (type === 'webapi') {
+        m.opt = { preset: 'weather', every: this.store.limited() ? 15 : 10, lat: 14.5995, lon: 120.9842 };
+        m.map = [
+          { path: 'current.temperature_2m', v: addDatastream(t, 'Outside temperature', { dataType: 'double', min: -10, max: 50, unit: '°C', decimals: 1 }) },
+          { path: 'current.relative_humidity_2m', v: addDatastream(t, 'Outside humidity', { dataType: 'double', min: 0, max: 100, unit: '%', decimals: 0 }) },
+        ];
+      }
+      if (type === 'webhook') m.opt = { mode: 'values', check: 'signed', reply: '{}' };
 
       // A clicked pin that's taken by a pin row / other module is freed first.
       const onBus = pin !== null && ((io.i2c && [io.i2c.sda, io.i2c.scl].includes(pin)) || (io.spi && [io.spi.sck, io.spi.miso, io.spi.mosi].includes(pin)));

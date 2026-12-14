@@ -28,7 +28,7 @@ import { ConnectPanel } from './connect-panel';
         @if (step() === 'pick') {
           <div class="stack" style="gap:var(--sp-4)">
             <div class="tpls" role="radiogroup" aria-label="Project">
-              @for (t of store.templates(); track t.id) {
+              @for (t of store.ownTemplates(); track t.id) {
                 <button type="button" role="radio" class="tpl" [class.on]="templateId() === t.id" [attr.aria-checked]="templateId() === t.id"
                         (click)="templateId.set(t.id)" [style.--c]="t.color">
                   <jb-icon [name]="t.icon" /><div><strong>{{ t.name }}</strong><small>{{ t.hardware }} · {{ countFor(t.id) }} board{{ countFor(t.id) === 1 ? '' : 's' }}</small></div>
@@ -103,7 +103,7 @@ export class ProvisionDialog {
   protected readonly hardwareList = HARDWARE;
 
   protected readonly step = signal<'pick' | 'flash'>('pick');
-  protected readonly templateId = signal(this.store.templates()[0]?.id ?? this.NEW);
+  protected readonly templateId = signal(this.store.ownTemplates()[0]?.id ?? this.NEW);
   protected readonly busy = signal(false);
   protected readonly chosen = computed(() => this.store.templateMap().get(this.templateId()));
   protected projectName = '';

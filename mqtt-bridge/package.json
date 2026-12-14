@@ -1,0 +1,23 @@
+{
+  "name": "jbards-mqtt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JBards IoT MQTT broker: boards log in with their device id and token; values go to and from Supabase.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/broker.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "aedes": "^2.1.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "mqtt": "^5.17.0"
+  }
+}

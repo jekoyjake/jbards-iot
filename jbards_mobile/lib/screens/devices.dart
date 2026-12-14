@@ -81,7 +81,8 @@ class _DeviceTile extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(d.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 2),
-                Text('${p?.name ?? '—'} · ${p?.hardware ?? ''}', style: const TextStyle(color: cMuted, fontSize: 13), overflow: TextOverflow.ellipsis),
+                Text(d.sharedRole != null ? 'Shared by ${d.sharedBy ?? 'someone'} · ${d.sharedRole}' : '${p?.name ?? '—'} · ${p?.hardware ?? ''}',
+                    style: const TextStyle(color: cMuted, fontSize: 13), overflow: TextOverflow.ellipsis),
               ]),
             ),
             StatusBadge(online: d.online),

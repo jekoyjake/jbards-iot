@@ -16,7 +16,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       <div class="page-header">
         <div><div class="eyebrow">Rule engine</div><h1>Automations</h1>
           <p>Rules run inside the database ({{ store.mode === 'demo' ? 'simulated in your browser in demo mode' : 'Postgres triggers + pg_cron' }}), even when nobody has the app open.</p></div>
-        <button class="btn primary" (click)="editing.set(store.newAutomation())" [disabled]="!store.devices().length"><jb-icon name="plus" /> New automation</button>
+        <button class="btn primary" (click)="editing.set(store.newAutomation())" [disabled]="!store.ownDevices().length"><jb-icon name="plus" /> New automation</button>
       </div>
 
       <div class="card tip">
@@ -50,7 +50,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         } @empty {
           <div class="card empty"><jb-icon name="workflow" [size]="40" /><h3>No automations yet</h3>
             <p>Create rules like “when soil moisture &lt; 30% turn on the pump and notify me”.</p>
-            <button class="btn primary" (click)="editing.set(store.newAutomation())" [disabled]="!store.devices().length">Create automation</button></div>
+            <button class="btn primary" (click)="editing.set(store.newAutomation())" [disabled]="!store.ownDevices().length">Create automation</button></div>
         }
       </div>
     </div>
@@ -67,11 +67,11 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     .flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
     .node { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r-md); font-size: var(--fs-sm);
       background: var(--bg-elev); border: 1px solid var(--border-strong); }
-    .node.when { border-color: rgba(34, 211, 238, .4); box-shadow: inset 3px 0 0 var(--c-primary); }
-    .node.then { border-color: rgba(139, 92, 246, .4); box-shadow: inset 3px 0 0 var(--c-secondary); }
+    .node.when { box-shadow: inset 3px 0 0 var(--c-primary); }
+    .node.then { box-shadow: inset 3px 0 0 var(--text-muted); }
     .tag { font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--text-faint); }
     .thens { display: flex; flex-direction: column; gap: 8px; }
-    .wire { width: 48px; height: 2px; position: relative; background: linear-gradient(90deg, var(--c-primary), var(--c-secondary)); }
+    .wire { width: 48px; height: 2px; position: relative; background: var(--border-strong); }
     .wire i { position: absolute; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px var(--c-primary); animation: flow 1.6s linear infinite; }
     .rule.off .wire i { animation: none; opacity: 0; }
     @keyframes flow { from { left: 0; } to { left: 40px; } }
@@ -91,7 +91,7 @@ export class Automations {
   }
 
   protected triggerIcon(t: AutomationTrigger) { return t.type === 'schedule' ? 'clock' : t.type === 'device_status' ? 'wifi' : 'activity'; }
-  protected actionIcon(a: AutomationAction) { return a.type === 'set_pin' ? 'sliders' : a.type === 'notify' ? 'bell' : 'webhook'; }
+  protected actionIcon(a: AutomationAction) { return a.type === 'set_pin' ? 'sliders' : a.type === 'notify' ? 'bell' : a.type === 'sms' ? 'text' : 'webhook'; }
 
   protected describeTrigger(t: AutomationTrigger): string {
     if (t.type === 'datastream') return `${this.dev(t.deviceId)?.name ?? 'Unknown'} · ${this.dsName(t.deviceId, t.pin)} ${t.op} ${t.value}`;
@@ -101,6 +101,7 @@ export class Automations {
   protected describeAction(a: AutomationAction): string {
     if (a.type === 'set_pin') return `Set ${this.dev(a.deviceId)?.name ?? '?'} · ${this.dsName(a.deviceId, a.pin)} = ${a.value}`;
     if (a.type === 'notify') return `Notify (${a.level}): ${a.message || '—'}`;
+    if (a.type === 'sms') return `SMS to ${a.to || '?'} via ${this.dev(a.deviceId)?.name ?? '?'}: ${a.message || '—'}`;
     return `POST ${a.url}`;
   }
 }

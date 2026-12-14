@@ -56,7 +56,7 @@
 #include <DallasTemperature.h>
 #endif
 
-#define JBU_VERSION "universal-1.6.0"
+#define JBU_VERSION "universal-1.7.0"
 
 // BOOT button of the usual dev boards (hold 5 s to open the setup page again).
 #if defined(CONFIG_IDF_TARGET_ESP32C3) || defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32C61) || defined(CONFIG_IDF_TARGET_ESP32H2)
@@ -1192,9 +1192,50 @@ void setup() {
   });
 
   // Ask for the project's setup with every sync; apply it when it changes.
-  jb.onSyncRequest([](JsonObject meta) { meta["io_ver"] = ioVer; meta["ct_ver"] = ctVer; });
+  // SMS queue (Pro): a board with a GSM module asks for waiting texts and reports what it sent.
+  static uint8_t smsReported = 0;
+  jb.onSyncRequest([](JsonObject meta) {
+    meta["io_ver"] = ioVer;
+    meta["ct_ver"] = ctVer;
+    if (gsmMod && gsmMod->canSend()) meta["sms"] = "1";
+    portENTER_CRITICAL(&smsMux);
+    smsReported = smsDoneN;
+    SmsDone copy[8];
+    memcpy(copy, smsDone, sizeof copy);
+    portEXIT_CRITICAL(&smsMux);
+    if (smsReported) {
+      JsonArray done = meta["sms_done"].to<JsonArray>();
+      for (int i = 0; i < smsReported; i++) {
+        JsonObject o = done.add<JsonObject>();
+        o["id"] = copy[i].id;
+        o["ok"] = copy[i].ok;
+        if (copy[i].err[0]) o["err"] = copy[i].err;
+      }
+    }
+  });
   jb.onSyncReply([](JsonObjectConst r) {
     syncReplies++;
+    if (smsReported) {   // the server has the results: forget them
+      portENTER_CRITICAL(&smsMux);
+      uint8_t n = min(smsReported, smsDoneN);
+      memmove(smsDone, smsDone + n, (smsDoneN - n) * sizeof smsDone[0]);
+      smsDoneN -= n;
+      portEXIT_CRITICAL(&smsMux);
+      smsReported = 0;
+    }
+    if (r["sms"].is<JsonArrayConst>()) {
+      for (JsonObjectConst t : r["sms"].as<JsonArrayConst>()) {
+        uint32_t id = t["id"] | 0;
+        if (!id) continue;
+        ModCmd c{};
+        strlcpy(c.cmd, "sms", sizeof c.cmd);
+        strlcpy(c.to, t["to"] | "", sizeof c.to);
+        strlcpy(c.text, t["text"] | "", sizeof c.text);
+        c.qid = id;
+        if (!gsmMod || !gsmMod->post(c)) smsReport(id, false, "GSM module busy");
+        else Serial.printf("[JBU] server SMS #%lu to %s queued on %s\n", (unsigned long)id, c.to, gsmMod->name);
+      }
+    }
     if (r["contacts"].is<JsonObjectConst>() && r["ct_ver"].is<const char*>()) {   // numbers changed in the app: no restart needed
       ctVer = r["ct_ver"].as<String>();
       saveContacts(r["contacts"], ctVer);

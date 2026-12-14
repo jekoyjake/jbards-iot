@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { CustomPoll, CustomProto, CustomStep, IoConfig, IoModule, Template } from '../../core/models';
 import { ModReading, SENSOR_DIRS, hex2, moduleColor, moduleDef, moduleSpec } from '../../core/modules-catalog';
 import { Icon } from '../../shared/icon';
+import { NetModule } from './net-module';
 import { addDatastream } from './ds-util';
 
 export interface PinOption { g: number; label: string; }
@@ -18,7 +19,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
 /** Settings of one add-on module (Hardware tab → Modules), including the custom module builder. */
 @Component({
   selector: 'jb-module-card',
-  imports: [Icon],
+  imports: [Icon, NetModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let m = module(); @let d = def(); @let t = template();
@@ -37,6 +38,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
         <p class="hint">{{ d.hint }}</p>
         @for (msg of issues(); track msg) { <p class="msg bad"><jb-icon name="alert" [size]="13" /> {{ msg }}</p> }
 
+        @if (d.bus === 'cloud') { <jb-net-module [module]="m" [template]="t" (edit)="edit.emit($event)" /> } @else {
         <!-- Connection -->
         <div class="sec"><h5>CONNECTION</h5>
           <div class="grid">
@@ -90,6 +92,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
             }
           </div>
         </div>
+        }
 
         <!-- Settings -->
         @if (d.options?.length) {
@@ -352,7 +355,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
     </div>`,
   styles: `
     .how { margin: 4px 0 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; color: var(--text-muted);
-      background: color-mix(in srgb, var(--c-primary, #22d3ee) 7%, transparent); }
+      background: color-mix(in srgb, var(--c-primary, #ff5b1f) 7%, transparent); }
     .mod { border: 1px solid var(--border); border-radius: 12px; box-shadow: inset 3px 0 0 var(--c); margin-top: var(--sp-3); }
     .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
     .tog { border: 0; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; flex: none; }

@@ -14,7 +14,7 @@ import { Icon } from '../../shared/icon';
         <button class="btn primary" (click)="create()"><jb-icon name="plus" /> New project</button>
       </div>
       <div class="grid grid-auto">
-        @for (t of store.templates(); track t.id) {
+        @for (t of store.ownTemplates(); track t.id) {
           <a class="card hud interactive tpl" [routerLink]="['/templates', t.id]" [style.--c]="t.color">
             <div class="row">
               <span class="ico"><jb-icon [name]="t.icon" [size]="22" /></span>

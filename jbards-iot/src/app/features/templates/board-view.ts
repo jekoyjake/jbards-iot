@@ -144,9 +144,9 @@ const pillW = (s: string) => Math.round(s.length * 6.9 + 16);
     .pin { cursor: pointer; outline: none; }
     .pin.power { cursor: default; }
     .hit { fill: transparent; }
-    .hit.sel { fill: color-mix(in srgb, var(--c-primary, #22d3ee) 10%, transparent); stroke: color-mix(in srgb, var(--c-primary, #22d3ee) 60%, transparent); }
+    .hit.sel { fill: color-mix(in srgb, var(--c-primary, #ff5b1f) 10%, transparent); stroke: color-mix(in srgb, var(--c-primary, #ff5b1f) 60%, transparent); }
     .pin:not(.power):hover .hit:not(.sel), .pin:focus-visible .hit { fill: rgba(148, 163, 184, .08); }
-    .pin:focus-visible .hit { stroke: var(--c-primary, #22d3ee); }
+    .pin:focus-visible .hit { stroke: var(--c-primary, #ff5b1f); }
     .hole { fill: #0b1220; stroke: #d4a017; stroke-width: 2; }
     .hole.gnd { fill: #475569; stroke: #64748b; }
     .hole.pwr { fill: #475569; stroke: #ef4444; }

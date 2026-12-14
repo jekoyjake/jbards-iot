@@ -72,5 +72,5 @@ export class ModulePicker {
     const hit = (d: ModuleDef) => words.every((w) => `${d.label} ${d.short} ${d.hint} ${d.group} ${d.bus}`.toLowerCase().includes(w));
     return MODULE_GROUPS.map((name) => ({ name, color: GROUP_COLOR[name], items: MODULES.filter((d) => d.group === name && hit(d)) })).filter((g) => g.items.length);
   });
-  protected busLabel(d: ModuleDef) { return ({ i2c: 'I2C', spi: 'SPI', uart: 'UART', pins: 'GPIO', radio: 'RADIO' } as Record<string, string>)[d.bus]; }
+  protected busLabel(d: ModuleDef) { return ({ i2c: 'I2C', spi: 'SPI', uart: 'UART', pins: 'GPIO', radio: 'RADIO', cloud: 'CLOUD' } as Record<string, string>)[d.bus]; }
 }

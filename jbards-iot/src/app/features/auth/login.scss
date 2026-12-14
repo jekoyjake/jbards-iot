@@ -10,12 +10,12 @@
 .orbit { position: relative; width: 340px; height: 340px; align-self: flex-start; margin-top: var(--sp-10); }
 .ring { position: absolute; inset: 0; margin: auto; border-radius: 50%; border: 1px dashed var(--border-strong); animation: spin 40s linear infinite; }
 .r1 { width: 300px; height: 300px; } .r2 { width: 200px; height: 200px; animation-direction: reverse; animation-duration: 28s; } .r3 { width: 340px; height: 340px; border-style: solid; border-color: var(--border); }
-.core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; color: var(--c-primary);
-  background: radial-gradient(circle, rgba(34, 211, 238, .2), rgba(139, 92, 246, .12)); border: 1px solid var(--c-primary); box-shadow: 0 0 60px rgba(34, 211, 238, .35), inset 0 0 30px rgba(34, 211, 238, .2); }
+.core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; color: var(--c-on-primary);
+  background: var(--c-primary); border: 0; }
 .node { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 12px; display: grid; place-items: center;
   background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text);
   transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); animation: float 6s ease-in-out infinite; box-shadow: var(--shadow-1); }
-.node:nth-child(odd) { color: var(--c-secondary); animation-delay: -2s; }
+.node:nth-child(odd) { color: var(--c-primary); animation-delay: -2s; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes float { 50% { margin-top: -26px; } }
 

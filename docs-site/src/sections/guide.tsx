@@ -18,7 +18,7 @@ export const guide: Section[] = [
         </p>
         <FlowDiagram />
         <Cards>
-          <Card icon="🔌" title="No-code hardware" href="#hardware">Click a pin, pick what's wired to it. 40 modules ready to go.</Card>
+          <Card icon="🔌" title="No-code hardware" href="#hardware">Click a pin, pick what's wired to it. 40+ modules ready to go.</Card>
           <Card icon="🧠" title="On-board Logic" href="#logic">"When / if / do" rules that run on the board, even offline.</Card>
           <Card icon="📊" title="Live dashboards" href="#dashboards">14 widgets: switches, gauges, charts, joystick, camera…</Card>
           <Card icon="🤖" title="AI agent" href="#ai-agent">Describe your project in plain words. It builds it.</Card>
@@ -108,7 +108,7 @@ export const guide: Section[] = [
 
   /* ------------------------------------------------------------------ */
   {
-    id: 'modules', group: 'Build', title: 'Modules: 40 parts, ready to use', icon: '🧱',
+    id: 'modules', group: 'Build', title: 'Modules: 40+ parts, ready to use', icon: '🧱',
     keywords: 'lcd oled sensor bme280 gps rfid relay motor gsm sms lora espnow camera custom uart i2c spi',
     lead: 'Displays, sensors, motors, radios… Add a module, the app picks free pins and creates its datastreams.',
     body: (
@@ -177,7 +177,7 @@ export const guide: Section[] = [
   /* ------------------------------------------------------------------ */
   {
     id: 'automations', group: 'Use', title: 'Automations: the cloud brain', icon: '⚙️',
-    keywords: 'trigger action webhook notify alert schedule cooldown cross device',
+    keywords: 'trigger action webhook notify alert schedule cooldown cross device sms text',
     lead: 'If something happens on one device, do something anywhere: another device, an alert, a webhook.',
     body: (
       <>
@@ -187,8 +187,71 @@ export const guide: Section[] = [
           <div><span className="pill do">Action</span>Notify me: "Watering the garden 🌱"</div>
         </div>
         <p><b>Triggers:</b> a datastream crosses a value, a schedule, a device goes online/offline.<br />
-          <b>Actions:</b> set a pin on any of your devices, send an alert (with a warning level), call a webhook.</p>
+          <b>Actions:</b> set a pin on any of your devices, send an alert (with a warning level), call a webhook,
+          or <b>send an SMS</b> through one of your boards with a GSM module (Pro).</p>
         <Callout tone="tip">Use a <b>cooldown</b> so a noisy sensor doesn't fire the same automation 50 times a minute.</Callout>
+      </>
+    ),
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'internet', group: 'Use', title: 'Internet modules: weather, APIs, webhooks, SMS', icon: '🌐',
+    keywords: 'web api fetch url json weather rain forecast exchange rate earthquake prayer webhook sms otp secret key',
+    lead: 'Modules that live on the internet instead of a pin: bring outside data in, let other apps talk to your devices.',
+    body: (
+      <>
+        <Cards>
+          <Card icon="🌦️" title="Web API">Fetch weather, rain forecast, sunrise, exchange rates, earthquakes, prayer times, or any JSON API.</Card>
+          <Card icon="🪝" title="Incoming webhook">A private link other apps call to set datastreams, or to send a text through your board.</Card>
+          <Card icon="✉️" title="SMS through your board">Texts from webhooks and Automations go out through your own SIM (GSM module).</Card>
+        </Cards>
+        <h3>Web API: outside data on your dashboard</h3>
+        <Steps>
+          <li>Project → <b>Hardware</b> → <b>Add module</b> → <b>Internet</b> → <b>Web API</b>.</li>
+          <li>Pick a source (for example <i>Weather now</i>), then <b>Use my location</b>.</li>
+          <li>Press <b>Test</b>. The reply opens as a tree: <b>click any value</b> to send it to a datastream.</li>
+          <li>Choose how often to fetch and <b>Save</b>. Every device of the project gets the values.</li>
+        </Steps>
+        <div className="recipe">
+          <div><span className="pill when">Web API</span>Rain chance tomorrow → V8</div>
+          <div><span className="pill if">Logic</span>If V8 is above 70</div>
+          <div><span className="pill do">Do</span>Skip tonight's watering</div>
+        </div>
+        <Callout tone="tip" title="API keys">Some APIs need a key. Save it in <b>Settings → Secrets</b>, then write <code>{'{{secret:MY_KEY}}'}</code> in the URL or a header. Nobody, you included, can read a secret back.</Callout>
+        <h3>Incoming webhook</h3>
+        <p>Add an <b>Incoming webhook</b> module, press <b>Make URL and secret</b>, and give both to the other service.
+          Choose what a call does: <b>set datastreams</b> from the JSON it sends, or <b>send an SMS</b> through a board of the project.
+          Every call is checked with the secret, so strangers can't use your link.</p>
+        <h3>Phone login codes through your own SIM</h3>
+        <p>Running your own app on Supabase? Its phone sign-in can send login codes through your board:</p>
+        <Steps>
+          <li>Add a <b>GSM module</b> to the project and keep a device online (firmware 1.7 or newer).</li>
+          <li>Add an <b>Incoming webhook</b> → <i>Send an SMS through a board</i> → <b>Fill for: Supabase Auth</b>.</li>
+          <li>Make the URL and secret, then paste both in Supabase → Authentication → Hooks → <b>Send SMS</b>.</li>
+        </Steps>
+        <Callout tone="info">Texts wait in a short queue and your board sends them on its next sync, usually within seconds. Limits keep your load safe: 5 texts an hour to the same number, and 10 an hour per board.</Callout>
+      </>
+    ),
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'sharing', group: 'Use', title: 'Sharing a device', icon: '🤝',
+    keywords: 'share viewer editor family invite email access',
+    lead: 'Let family, a client or a co-worker see your device, or control it too.',
+    body: (
+      <>
+        <Steps>
+          <li>Open the device → <b>Share</b>.</li>
+          <li>Type their email and pick a role.</li>
+          <li>They sign in (or sign up) with that email and the device shows up in their list.</li>
+        </Steps>
+        <Tabs tabs={[
+          { label: 'Viewer', body: <p>Sees the dashboard, values, history and events. Can't change anything.</p> },
+          { label: 'Editor', body: <p>Everything a viewer can, plus switches, sliders and other controls.</p> },
+        ]} />
+        <Callout tone="tip">They never see your board token, App Key or project setup, and they can't edit your dashboard. Remove someone any time from the same Share window; they can also leave on their own.</Callout>
       </>
     ),
   },
@@ -295,6 +358,41 @@ export const guide: Section[] = [
           },
         ]} />
         <Callout tone="tip">The status LED blinks while connecting. Setup changes from the app arrive within seconds; the board restarts once to apply them.</Callout>
+      </>
+    ),
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'simulator', group: 'Devices', title: 'Virtual device: try it without hardware', icon: '🧪',
+    keywords: 'simulator virtual fake test without board demo',
+    lead: 'Your browser plays the board, so you can build dashboards, rules and automations before the parts arrive.',
+    body: (
+      <>
+        <Steps>
+          <li>Add a device to your project (Devices → <b>New device</b>).</li>
+          <li>Open it → <b>Simulator</b> → <b>Start</b>.</li>
+          <li>Move the sliders, or let a value drift, wave or ramp by itself.</li>
+          <li>Flip a switch on the dashboard and watch the simulator's outputs follow.</li>
+        </Steps>
+        <Callout tone="info">The virtual device counts as the real one: history, automations and messages work the same. Keep the tab open; when you stop it, the device goes offline after a minute.</Callout>
+      </>
+    ),
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'connect-apps', group: 'Devices', title: 'Connect your own apps and boards', icon: '🔗',
+    keywords: 'api rest mqtt developer integration node-red home assistant tasmota http',
+    body: (
+      <>
+        <p>Besides the JBards firmware, you can connect other boards and your own software:</p>
+        <Cards>
+          <Card icon="🧰" title="Developer API">Read values, switch outputs and manage automations from your own app or script.</Card>
+          <Card icon="📨" title="MQTT">For Tasmota, Node-RED, Home Assistant and any MQTT board.</Card>
+          <Card icon="🌍" title="Simple HTTP">For Arduino with a WiFi or GSM shield, Raspberry Pi and PLCs.</Card>
+        </Cards>
+        <Callout tone="tip">Sign in and open <b>Developer</b> in the app's menu for the details and your keys.</Callout>
       </>
     ),
   },

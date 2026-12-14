@@ -30,7 +30,7 @@
 
 .picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .picker button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
-.picker button.on { border-color: var(--c, var(--c-primary)); color: var(--c, var(--c-primary)); box-shadow: 0 0 14px color-mix(in srgb, var(--c, #22d3ee) 35%, transparent); }
+.picker button.on { border-color: var(--c, var(--c-primary)); color: var(--c, var(--c-primary)); }
 .picker .dotc { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--surface-strong); }
 .picker .dotc.on { outline: 2px solid var(--text); outline-offset: 2px; }
 .danger-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-top: auto; padding-top: var(--sp-4); border-top: 1px solid var(--border); }

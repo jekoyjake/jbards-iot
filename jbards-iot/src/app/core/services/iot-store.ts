@@ -1,8 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { IOT_BACKEND, LiveChange } from '../backend/backend';
 import {
-  AgentMessage, AgentRequest, Automation, Device, DeviceEvent, Template, TelemetryPoint,
-} from '../models';
+  AgentMessage, AgentRequest, Automation, Device, DeviceEvent, Template, TelemetryPoint, ShareRole, IoModule } from '../models';
 import { PlanInfo, PlanName, planProblem } from '../plans';
 import { ToastService } from './toast';
 
@@ -56,6 +55,7 @@ export class IotStore {
       this.state.set(state);
       this.unsub = this.api.subscribe((c) => this.onLive(c));
       setInterval(() => { this.msgRate.set(this.msgCount * 12); this.msgCount = 0; }, 5_000);
+      setInterval(() => { if (this.devices().some((d) => d.sharedRole)) this.reloadData(); }, 30_000);
       this.loaded.set(true);
       this.refreshPlan();
     } catch (e) {
@@ -94,6 +94,45 @@ export class IotStore {
     }
   }
 
+  private lastViewOnly = 0;
+  private viewOnlyToast() {
+    if (Date.now() - this.lastViewOnly < 4000) return;
+    this.lastViewOnly = Date.now();
+    this.toast.show('warning', 'View only', 'This device was shared with you as a viewer. Ask the owner for editor access to control it.');
+  }
+
+  /** Your own projects (shared projects are read-only and hidden from the Projects page). */
+  readonly ownTemplates = computed(() => this.templates().filter((t) => !t.shared));
+  /** Your own devices (not shared with you). */
+  readonly ownDevices = computed(() => this.devices().filter((d) => !d.sharedRole));
+
+  /* ---------- sharing ---------- */
+  listShares(deviceId: string) { return this.api.listShares(deviceId); }
+
+  simSync(token: string, values: Record<string, string>, since: string | null) { return this.api.simSync(token, values, since); }
+
+  /* Internet modules and secrets */
+  netTest(m: IoModule) { return this.api.netTest(m); }
+  netRuns(templateId: string) { return this.api.netRuns(templateId); }
+  hookList(templateId: string) { return this.api.hookList(templateId); }
+  hookSetup(templateId: string, moduleId: string) { return this.api.hookSetup(templateId, moduleId); }
+  hookLog(hookId: string) { return this.api.hookLog(hookId); }
+  smsLog(limit?: number) { return this.api.smsLog(limit); }
+  listSecrets() { return this.api.listSecrets(); }
+  saveSecret(name: string, value: string) { return this.api.saveSecret(name, value); }
+  deleteSecret(name: string) { return this.api.deleteSecret(name); }
+  async shareDevice(deviceId: string, email: string, role: ShareRole) {
+    const s = await this.api.shareDevice(deviceId, email, role);
+    this.toast.success('Shared', `${s.email} can now ${role === 'editor' ? 'see and control' : 'see'} this device after signing in with that email.`);
+    return s;
+  }
+  updateShare(id: string, role: ShareRole) { return this.api.updateShare(id, role); }
+  removeShare(id: string) { return this.api.removeShare(id); }
+  async leaveDevice(deviceId: string) {
+    await this.api.leaveDevice(deviceId);
+    this.devices.update((l) => l.filter((d) => d.id !== deviceId));
+  }
+
   /* ---------- plan & AI agent ---------- */
   async refreshPlan() {
     try { this.plan.set(await this.api.getPlan()); } catch { /* keep the last known plan */ }
@@ -130,6 +169,10 @@ export class IotStore {
 
   /* ---------- writes ---------- */
   async writePin(deviceId: string, pin: number, value: string) {
+    if (this.deviceMap().get(deviceId)?.sharedRole === 'viewer') {
+      this.viewOnlyToast();
+      return;
+    }
     // Optimistic update keeps controls snappy; realtime echo reconciles.
     this.state.update((s) => ({ ...s, [deviceId]: { ...(s[deviceId] ?? {}), [pin]: value } }));
     try { await this.api.writePin(deviceId, pin, value); }
@@ -158,7 +201,7 @@ export class IotStore {
   newTemplate(): Template {
     return {
       id: crypto.randomUUID(), name: 'My new project', description: '', hardware: 'ESP32', connection: 'WiFi',
-      icon: 'chip', color: '#22d3ee', datastreams: [], widgets: [], appId: '', appKey: '', createdAt: new Date().toISOString(),
+      icon: 'chip', color: '#ff5b1f', datastreams: [], widgets: [], appId: '', appKey: '', createdAt: new Date().toISOString(),
     };
   }
 

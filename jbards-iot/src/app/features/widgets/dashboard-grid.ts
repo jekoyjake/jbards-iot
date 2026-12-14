@@ -45,18 +45,18 @@ const GAP = 16;
   styles: `
     .grid { position: relative; min-height: 240px; }
     .guides { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; pointer-events: none; }
-    .guides i { border-radius: 8px; background: repeating-linear-gradient(180deg, var(--surface-hover) 0 var(--row), transparent var(--row) calc(var(--row) + 16px)); }
+    .guides i { border-radius: 8px; background: transparent; outline: 1px dashed var(--border-strong); outline-offset: -1px; }
     .cell { position: absolute; display: flex; transition: left var(--dur-med) var(--ease-out), top var(--dur-med) var(--ease-out), width var(--dur-med), height var(--dur-med); }
     .cell > jb-widget { flex: 1; }
     .editing .cell { cursor: grab; }
-    .editing .cell:hover > jb-widget, .cell.selected > jb-widget { border-color: var(--c-primary); box-shadow: var(--glow-primary); }
+    .editing .cell:hover > jb-widget, .cell.selected > jb-widget { border-color: var(--c-primary); }
     .cell.dragging { transition: none; z-index: 5; cursor: grabbing; opacity: .92; }
     .toolbar { position: absolute; top: 8px; right: 8px; display: flex; gap: 2px; align-items: center; opacity: 0; transition: opacity var(--dur-fast);
       background: var(--surface-strong); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
     .grip { display: grid; place-items: center; width: 24px; color: var(--text-faint); }
     .cell:hover .toolbar, .cell.selected .toolbar, .cell:focus-visible .toolbar { opacity: 1; }
     .resize { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize;
-      background: linear-gradient(135deg, transparent 50%, var(--c-primary) 50%); border-bottom-right-radius: 14px; opacity: .6; }
+      background: var(--c-primary); clip-path: polygon(100% 0, 100% 100%, 0 100%); border-bottom-right-radius: 12px; opacity: .8; }
     .resize:hover { opacity: 1; }
     .empty { position: absolute; inset: 0; border: 1px dashed var(--border-strong); border-radius: var(--r-lg); }
   `,

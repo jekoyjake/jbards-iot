@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 /// The website's colours: deep navy background, cyan accent.
-const cPrimary = Color(0xFF22D3EE);
-const cBg = Color(0xFF05070D);
-const cSurface = Color(0xFF0D1220);
-const cBorder = Color(0xFF1E293B);
-const cMuted = Color(0xFF94A3B8);
-const cOk = Color(0xFF34D399);
-const cWarn = Color(0xFFFBBF24);
-const cBad = Color(0xFFF87171);
+const cPrimary = Color(0xFFFF5B1F);
+const cBg = Color(0xFF121211);
+const cSurface = Color(0xFF1C1C1A);
+const cBorder = Color(0xFF2E2E2B);
+const cMuted = Color(0xFFA8A59C);
+const cOk = Color(0xFF2FB36F);
+const cWarn = Color(0xFFF0B429);
+const cBad = Color(0xFFE5484D);
 
 Color hexColor(String? hex, [Color fallback = cPrimary]) {
   if (hex == null) return fallback;
@@ -30,14 +30,14 @@ ThemeData appTheme(Brightness b) {
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    scaffoldBackgroundColor: dark ? cBg : const Color(0xFFF4F7FB),
+    scaffoldBackgroundColor: dark ? cBg : const Color(0xFFF6F4EF),
     cardTheme: CardThemeData(
       color: dark ? cSurface : Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: dark ? cBorder : const Color(0xFFE2E8F0))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: dark ? cBorder : const Color(0xFFE5E1D8))),
     ),
-    appBarTheme: AppBarTheme(backgroundColor: dark ? cBg : const Color(0xFFF4F7FB), elevation: 0, scrolledUnderElevation: 0),
+    appBarTheme: AppBarTheme(backgroundColor: dark ? cBg : const Color(0xFFF6F4EF), elevation: 0, scrolledUnderElevation: 0),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       isDense: true,

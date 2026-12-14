@@ -29,7 +29,7 @@ import { ProvisionDialog } from './provision-dialog';
           </div>
           <select class="input" style="width:220px" [ngModel]="tpl()" (ngModelChange)="tpl.set($event)" aria-label="Project filter">
             <option value="">All projects</option>
-            @for (t of store.templates(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+            @for (t of store.ownTemplates(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
           </select>
         </div>
 
@@ -40,7 +40,7 @@ import { ProvisionDialog } from './provision-dialog';
               @for (d of filtered(); track d.id) {
                 <tr class="clickable" (click)="open(d)" (keydown.enter)="open(d)" tabindex="0">
                   <td><div class="row"><span class="av" [style.--c]="tplOf(d)?.color"><jb-icon [name]="tplOf(d)?.icon ?? 'chip'" [size]="16" /></span>
-                    <div class="stack" style="gap:0"><strong>{{ d.name }}</strong><span class="text-xs faint mono">{{ d.ip ?? 'no ip' }}</span></div></div></td>
+                    <div class="stack" style="gap:0"><strong>{{ d.name }}</strong>@if (d.sharedRole) {<span class="text-xs faint">Shared by {{ d.sharedBy || 'someone' }} · {{ d.sharedRole }}</span>} @else {<span class="text-xs faint mono">{{ d.ip ?? 'no ip' }}</span>}</div></div></td>
                   <td><span class="badge" [class]="d.status"><i class="dot" [class.pulse]="d.status === 'online'"></i>{{ d.status }}</span></td>
                   <td class="muted">{{ tplOf(d)?.name }}</td>
                   <td><div class="row wrap" style="gap:4px">@for (t of d.tags; track t) { <span class="badge"><jb-icon name="tag" [size]="10" />{{ t }}</span> }</div></td>
@@ -50,8 +50,8 @@ import { ProvisionDialog } from './provision-dialog';
                 </tr>
               } @empty {
                 <tr><td colspan="7"><div class="empty"><jb-icon name="chip" [size]="36" /><h3>No devices match</h3>
-                  <p>{{ store.templates().length ? 'Adjust filters or add a new device.' : 'Create a template first — it defines what a device can do.' }}</p>
-                  @if (!store.templates().length) { <a class="btn primary" routerLink="/templates">Create a template</a> }</div></td></tr>
+                  <p>{{ store.ownTemplates().length ? 'Adjust filters or add a new device.' : 'Create a template first — it defines what a device can do.' }}</p>
+                  @if (!store.ownTemplates().length) { <a class="btn primary" routerLink="/templates">Create a template</a> }</div></td></tr>
               }
             </tbody>
           </table>

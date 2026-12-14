@@ -23,7 +23,7 @@ import { Icon } from './icon';
     .host { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 200; width: min(380px, calc(100vw - 40px)); }
     .toast { display: flex; gap: 12px; align-items: flex-start; padding: 12px 12px 12px 14px; border-radius: var(--r-md);
       background: var(--surface-strong); border: 1px solid var(--border-strong); box-shadow: var(--shadow-2);
-      backdrop-filter: blur(12px); animation: pop var(--dur-med) var(--ease-out); border-left: 3px solid var(--_c); color: var(--text); }
+      animation: pop var(--dur-med) var(--ease-out); border-left: 3px solid var(--_c); color: var(--text); }
     .toast jb-icon { color: var(--_c); margin-top: 1px; }
     .body { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
     .body span { color: var(--text-muted); }

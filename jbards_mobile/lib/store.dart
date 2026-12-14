@@ -32,6 +32,16 @@ class Store extends ChangeNotifier {
       ]);
       projects = r[0].map((e) => Project.fromJson(e)).toList();
       devices = r[1].map((e) => Device.fromJson(e)).toList();
+      // Devices other people shared with you (no secrets). Missing before the sharing update: ignored.
+      try {
+        final shared = await Future.wait([sb.rpc('jb_shared_templates'), sb.rpc('jb_shared_devices')]);
+        for (final t in (shared[0] as List? ?? [])) {
+          if (!projects.any((p) => p.id == t['id'])) projects.add(Project.fromJson((t as Map).cast<String, dynamic>()));
+        }
+        for (final d in (shared[1] as List? ?? [])) {
+          if (!devices.any((x) => x.id == d['id'])) devices.add(Device.fromJson((d as Map).cast<String, dynamic>()));
+        }
+      } catch (_) {}
       values.clear();
       for (final s in r[2]) {
         (values[s['device_id'] as String] ??= {})[(s['pin'] as num).toInt()] = '${s['value'] ?? ''}';
@@ -89,6 +99,7 @@ class Store extends ChangeNotifier {
   /// Sends a value to the device (the same row the website writes).
   Future<void> write(String deviceId, int? pin, String value) async {
     if (pin == null || pin < 0) return;
+    if (devices.any((d) => d.id == deviceId && d.viewOnly)) return;   // shared as viewer
     (values[deviceId] ??= {})[pin] = value;
     notifyListeners();
     await sb.from('device_state').upsert({

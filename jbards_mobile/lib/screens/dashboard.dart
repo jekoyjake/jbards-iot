@@ -79,7 +79,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ]
                   : [
                       Padding(padding: const EdgeInsets.only(right: 4), child: StatusBadge(online: d.online)),
-                      IconButton(tooltip: 'Edit dashboard', icon: const Icon(Icons.edit_outlined), onPressed: () => _startEdit(p)),
+                      if (d.sharedRole == null) IconButton(tooltip: 'Edit dashboard', icon: const Icon(Icons.edit_outlined), onPressed: () => _startEdit(p)),
+                      if (d.viewOnly) const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.visibility_outlined, color: cMuted)),
                     ],
             ),
             floatingActionButton: editing

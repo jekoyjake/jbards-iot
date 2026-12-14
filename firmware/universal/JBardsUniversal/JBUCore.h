@@ -35,6 +35,7 @@ struct ModCmd {
   uint8_t line;
   char to[24];
   char text[200];
+  uint32_t qid;      // server SMS queue: the text's id (0 = not from the queue)
 };
 
 /* ---------- shared buses (set from the setup, used by the jbu-mod task only) ---------- */

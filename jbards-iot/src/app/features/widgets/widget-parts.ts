@@ -93,7 +93,7 @@ export class ChartWidget {
     const tpl = this.template();
     return this.pins().map((p, i) => {
       const ds = tpl.datastreams.find((d) => d.pin === p);
-      const palette = ['#22d3ee', '#8b5cf6', '#f472b6', '#34d399'];
+      const palette = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429'];
       return {
         name: ds?.name ?? 'V' + p, color: ds?.color || palette[i % 4], unit: ds?.unit, decimals: ds?.decimals,
         points: this.preview() ? demoCurve(i) : this.hist()[p] ?? [],
@@ -132,7 +132,7 @@ function demoCurve(i: number): TelemetryPoint[] {
   styles: `
     .screen { flex: 1; min-height: 0; overflow-y: auto; background: #02040a; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
       font: 12px/1.6 var(--font-mono); color: #9fb3d1; }
-    .screen .in { color: var(--c-success); } .screen .out { color: #22d3ee; }
+    .screen .in { color: var(--c-success); } .screen .out { color: #ff5b1f; }
     form { display: flex; align-items: center; gap: 8px; background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 10px; }
     form span { color: var(--c-primary); font-family: var(--font-mono); }
     input { flex: 1; height: 34px; background: none; border: 0; outline: none; color: var(--text); font: 12px var(--font-mono); }

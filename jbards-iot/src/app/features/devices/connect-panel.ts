@@ -137,7 +137,7 @@ import { arduinoPhoneSketch, arduinoSketch, httpExamples, microPython, setupCode
     .keys { display: flex; flex-direction: column; gap: var(--sp-3); }
     .rot { align-self: flex-start; }
     .qr-box { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
-    .qr { width: 200px; height: 200px; border-radius: var(--r-md); background: #fff; padding: 8px; box-shadow: var(--glow-primary); }
+    .qr { width: 200px; height: 200px; border-radius: var(--r-md); background: #fff; padding: 8px; border: 2px solid var(--c-primary); }
     .steps ol { margin: var(--sp-3) 0 0; padding-left: 1.3em; display: grid; gap: var(--sp-3); }
     .steps li span { display: block; margin-top: 2px; }
     .steps li::marker { color: var(--c-primary); font-weight: 700; }

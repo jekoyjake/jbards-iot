@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Automation, AutomationAction, CompareOp, Datastream } from '../../core/models';
 import { IotStore } from '../../core/services/iot-store';
@@ -36,7 +36,7 @@ import { Icon } from '../../shared/icon';
                 @let ts = streamOf(a.trigger.deviceId, a.trigger.pin);
                 <div class="grid" [class.g4]="ts?.dataType !== 'bool'" [class.g3]="ts?.dataType === 'bool'">
                   <div class="field"><label for="td">Device</label><select id="td" class="input" name="tdev" [(ngModel)]="a.trigger.deviceId">
-                    @for (d of store.devices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
+                    @for (d of store.ownDevices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
                   <div class="field"><label for="tp">Datastream</label><select id="tp" class="input" name="tpin" [ngModel]="a.trigger.pin" (ngModelChange)="onTriggerPin($event)" [class.bad]="!ts">
                     @if (!ts) { <option [ngValue]="a.trigger.pin">V{{ a.trigger.pin }} (missing)</option> }
                     @for (s of numericStreams(a.trigger.deviceId); track s.pin) { <option [ngValue]="s.pin">V{{ s.pin }} · {{ s.name }}</option> }</select></div>
@@ -67,7 +67,7 @@ import { Icon } from '../../shared/icon';
               @case ('device_status') {
                 <div class="grid g2">
                   <div class="field"><label for="sd">Device</label><select id="sd" class="input" name="sdev" [(ngModel)]="a.trigger.deviceId">
-                    @for (d of store.devices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
+                    @for (d of store.ownDevices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></div>
                   <div class="field"><label for="ss">Becomes</label><select id="ss" class="input" name="sst" [(ngModel)]="a.trigger.status">
                     <option value="offline">offline</option><option value="online">online</option></select></div>
                 </div>
@@ -81,6 +81,7 @@ import { Icon } from '../../shared/icon';
               <button type="button" class="btn sm" (click)="addAction('set_pin')"><jb-icon name="sliders" [size]="14" /> Control device</button>
               <button type="button" class="btn sm" (click)="addAction('notify')"><jb-icon name="bell" [size]="14" /> Notify</button>
               <button type="button" class="btn sm" (click)="addAction('webhook')"><jb-icon name="webhook" [size]="14" /> Webhook</button>
+              <button type="button" class="btn sm" (click)="addAction('sms')" [disabled]="store.limited()" [title]="store.limited() ? 'Pro plan' : 'Text through a board with a GSM module'"><jb-icon name="text" [size]="14" /> SMS</button>
             </div>
             @for (act of a.actions; track $index; let i = $index) {
               <div class="action">
@@ -88,7 +89,7 @@ import { Icon } from '../../shared/icon';
                 @switch (act.type) {
                   @case ('set_pin') {
                     <select class="input" [name]="'ad' + i" [(ngModel)]="act.deviceId" aria-label="Target device">
-                      @for (d of store.devices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select>
+                      @for (d of store.ownDevices(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select>
                     @let tgt = streamOf(act.deviceId, act.pin);
                     <select class="input" [name]="'ap' + i" [(ngModel)]="act.pin" aria-label="Target datastream" [class.bad]="!tgt">
                       @if (!tgt) { <option [ngValue]="act.pin">V{{ act.pin }} (missing)</option> }
@@ -108,9 +109,19 @@ import { Icon } from '../../shared/icon';
                   @case ('webhook') {
                     <input class="input mono" type="url" [name]="'au' + i" [(ngModel)]="act.url" placeholder="https://hooks.example.com/…" aria-label="Webhook URL" />
                   }
+                  @case ('sms') {
+                    <select class="input" [name]="'sd' + i" [(ngModel)]="act.deviceId" style="max-width:170px" aria-label="Board that sends it">
+                      @for (d of smsBoards(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                      @if (!smsBoards().length) { <option value="">No board with a GSM module</option> }</select>
+                    <input class="input mono" [name]="'st' + i" [(ngModel)]="act.to" placeholder="+639171234567" style="max-width:150px" aria-label="Phone number" />
+                    <input class="input" [name]="'sm' + i" [(ngModel)]="act.message" maxlength="160" placeholder="Text message" aria-label="Message" />
+                  }
                 }
                 <button type="button" class="btn ghost sm icon" (click)="a.actions.splice(i, 1)" aria-label="Remove action"><jb-icon name="x" [size]="14" /></button>
               </div>
+              @if (act.type === 'sms') {
+                <p class="hint">Sent by the chosen board's GSM module during its next sync (firmware 1.7 or newer). If it can't be queued, you get a warning in Events.</p>
+              }
               @if (act.type === 'set_pin') {
                 @let clash = logicRulesFor(act.deviceId, act.pin);
                 @if (clash.length) {
@@ -142,9 +153,9 @@ import { Icon } from '../../shared/icon';
     .input.bad { border-color: var(--c-warning); }
     .days { display: flex; gap: 4px; }
     .days button { width: 44px; height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 12px var(--font-body); }
-    .days button.on { background: rgba(34, 211, 238, .16); border-color: var(--c-primary); color: var(--text); }
+    .days button.on { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
     .action { display: flex; gap: var(--sp-2); align-items: center; }
-    .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: rgba(139, 92, 246, .16); color: var(--c-secondary); flex: none; }
+    .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--surface-hover); color: var(--text); flex: none; }
   `,
 })
 export class AutomationEditor implements OnInit {
@@ -207,7 +218,7 @@ export class AutomationEditor implements OnInit {
   }
 
   protected setTriggerType(type: 'datastream' | 'schedule' | 'device_status') {
-    const dev = this.store.devices()[0]?.id ?? '';
+    const dev = this.store.ownDevices()[0]?.id ?? '';
     const a = this.model();
     a.trigger =
       type === 'datastream' ? { type, deviceId: dev, pin: this.numericStreams(dev)[0]?.pin ?? 0, op: '>', value: 0 } :
@@ -221,11 +232,14 @@ export class AutomationEditor implements OnInit {
     t.days = t.days.includes(i) ? t.days.filter((d) => d !== i) : [...t.days, i].sort();
     this.model.set({ ...this.model() });
   }
+  /** Devices whose project has a GSM module. */
+  protected readonly smsBoards = computed(() => this.store.ownDevices().filter((d) => (this.store.templateMap().get(d.templateId)?.io?.modules ?? []).some((m) => m.type === 'gsm')));
   protected addAction(type: AutomationAction['type']) {
-    const dev = this.store.devices()[0]?.id ?? '';
+    const dev = this.store.ownDevices()[0]?.id ?? '';
     const act: AutomationAction =
       type === 'set_pin' ? { type, deviceId: dev, pin: this.writableStreams(dev)[0]?.pin ?? 0, value: '1' } :
-      type === 'notify' ? { type, level: 'info', message: '' } : { type, url: '' };
+      type === 'notify' ? { type, level: 'info', message: '' } :
+      type === 'sms' ? { type, deviceId: this.smsBoards()[0]?.id ?? '', to: '', message: '' } : { type, url: '' };
     this.model.update((a) => ({ ...a, actions: [...a.actions, act] }));
   }
   async save() {

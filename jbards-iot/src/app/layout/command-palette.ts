@@ -32,7 +32,7 @@ interface Cmd { label: string; hint: string; icon: string; run: () => void; }
   styles: `
     .modal-backdrop { place-items: start center; padding-top: 12vh; }
     .palette { width: min(620px, 94vw); background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--r-xl);
-      box-shadow: var(--shadow-2), 0 0 80px rgba(34, 211, 238, .12); overflow: hidden; animation: pop var(--dur-med) var(--ease-out); }
+      box-shadow: var(--shadow-2); overflow: hidden; animation: pop var(--dur-med) var(--ease-out); }
     .in { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--border); color: var(--c-primary); }
     input { flex: 1; background: none; border: none; outline: none; color: var(--text); font: 500 var(--fs-lg) var(--font-body); }
     ul { list-style: none; margin: 0; padding: 8px; max-height: 50vh; overflow: auto; }
@@ -62,11 +62,12 @@ export class CommandPalette {
       { label: 'Events & alerts', hint: 'Alt+3', icon: 'bell', run: go('/events') },
       { label: 'Projects', hint: 'Alt+4', icon: 'layers', run: go('/templates') },
       { label: 'Automations', hint: 'Alt+5', icon: 'workflow', run: go('/automations') },
+      { label: 'Developer API', hint: 'REST, MQTT, webhooks', icon: 'code', run: go('/developer') },
       { label: 'Settings', hint: 'Alt+6', icon: 'settings', run: go('/settings') },
       { label: 'New device', hint: 'action', icon: 'plus', run: go('/devices?new=1') },
       { label: 'Toggle theme', hint: 'action', icon: 'moon', run: () => this.theme.toggle() },
       ...this.store.devices().map((d) => ({ label: d.name, hint: 'device · ' + d.status, icon: 'cpu', run: go('/devices/' + d.id) })),
-      ...this.store.templates().map((t) => ({ label: t.name, hint: 'project', icon: 'layers', run: go('/templates/' + t.id) })),
+      ...this.store.ownTemplates().map((t) => ({ label: t.name, hint: 'project', icon: 'layers', run: go('/templates/' + t.id) })),
     ];
   });
 

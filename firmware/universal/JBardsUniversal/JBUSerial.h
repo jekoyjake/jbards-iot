@@ -192,6 +192,17 @@ class GpsModule : public UartModule {
   }
 };
 
+/* ---------------- Server SMS queue: results waiting for the next sync ---------------- */
+struct SmsDone { uint32_t id; bool ok; char err[32]; };
+SmsDone smsDone[8];
+uint8_t smsDoneN = 0;
+portMUX_TYPE smsMux = portMUX_INITIALIZER_UNLOCKED;
+void smsReport(uint32_t id, bool ok, const char* err) {
+  portENTER_CRITICAL(&smsMux);
+  if (smsDoneN < 8) { smsDone[smsDoneN].id = id; smsDone[smsDoneN].ok = ok; strlcpy(smsDone[smsDoneN].err, err ? err : "", sizeof smsDone[0].err); smsDoneN++; }
+  portEXIT_CRITICAL(&smsMux);
+}
+
 /* ---------------- SIM800L / SIM900 ---------------- */
 class GsmModule : public UartModule {
   bool ready = false;
@@ -314,12 +325,15 @@ class GsmModule : public UartModule {
     while (readLine(line, sizeof line, 0)) if (!unsolicited(line)) reply("%s", line);
     if (!ready && (int32_t)(now - checkAt) >= 0) { checkAt = now + 30000; ready = setup(); }
   }
+  /** Can it send texts for the server's queue right now? */
+  bool canSend() const { return ok && ready; }
   void command(const ModCmd& c) override {
-    if (!ready) { log("not ready, \"%s\" skipped", c.cmd); return; }
+    if (!ready) { log("not ready, \"%s\" skipped", c.cmd); if (c.qid) smsReport(c.qid, false, "GSM module not ready"); return; }
     char to[24];
-    if ((!strcmp(c.cmd, "sms") || !strcmp(c.cmd, "call")) && !resolve(c.to, to, sizeof to)) return;
+    if (c.qid) strlcpy(to, c.to, sizeof to);   // queued texts come with the number itself
+    else if ((!strcmp(c.cmd, "sms") || !strcmp(c.cmd, "call")) && !resolve(c.to, to, sizeof to)) return;
     if (!strcmp(c.cmd, "sms")) {
-      if (!allowed()) return;
+      if (!allowed()) { if (c.qid) smsReport(c.qid, false, "board limit: 10 an hour"); return; }
       char cmd[48];
       snprintf(cmd, sizeof cmd, "AT+CMGS=\"%s\"", to);
       flushIn();
@@ -328,7 +342,7 @@ class GsmModule : public UartModule {
       uint32_t t0 = millis();
       bool prompt = false;
       while (millis() - t0 < 5000 && !prompt) { while (port->available()) if (port->read() == '>') prompt = true; vTaskDelay(pdMS_TO_TICKS(10)); }
-      if (!prompt) { port->write(27); log("SMS to %s failed: no prompt", to); return; }
+      if (!prompt) { port->write(27); log("SMS to %s failed: no prompt", to); if (c.qid) smsReport(c.qid, false, "no prompt from the module"); return; }
       port->print(c.text);
       port->write(26);   // Ctrl+Z sends it
       char r[64];
@@ -342,6 +356,7 @@ class GsmModule : public UartModule {
       }
       log("SMS to %s %s", to, okSms ? "sent" : "FAILED (load / signal?)");
       reply("SMS to %s %s", to, okSms ? "sent" : "failed");
+      if (c.qid) smsReport(c.qid, okSms, okSms ? "" : "not sent (load or signal?)");
     } else if (!strcmp(c.cmd, "call")) {
       if (!allowed()) return;
       char cmd[40];
@@ -367,6 +382,7 @@ class GsmModule : public UartModule {
     }
   }
 };
+GsmModule* gsmMod = nullptr;   // the first GSM module (sends the server's SMS queue)
 
 /* ================================================================== */
 /*  Custom serial module                                               */

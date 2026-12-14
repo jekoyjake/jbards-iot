@@ -118,6 +118,7 @@ export class Shell {
     { path: '/templates', label: 'Projects', icon: 'layers' },
     { path: '/automations', label: 'Automations', icon: 'workflow' },
     { path: '/agent', label: 'AI agent', icon: 'sparkles' },
+    { path: '/developer', label: 'Developer', icon: 'code' },
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
 

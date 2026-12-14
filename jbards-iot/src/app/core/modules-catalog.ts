@@ -6,7 +6,7 @@ import { DataType, IoConfig, IoModule } from './models';
  * has a driver with the same `type` key (firmware/universal/JBardsUniversal/JBUModules.h).
  */
 
-export type ModBus = 'i2c' | 'spi' | 'uart' | 'pins' | 'radio';
+export type ModBus = 'i2c' | 'spi' | 'uart' | 'pins' | 'radio' | 'cloud';
 
 export interface ModPin {
   key: string;
@@ -435,6 +435,16 @@ export const MODULES: ModuleDef[] = [
     power: 'Use a separate battery for the motors and connect its GND to the board GND.',
     ...driveSpec({ id: '', type: 'drive' }), dyn: driveSpec },
 
+  /* ---------------- Internet (run on the server, not on the board) ---------------- */
+  { type: 'webapi', label: 'Web API (fetch a URL)', short: 'Web API', group: 'Internet', bus: 'cloud', icon: 'globe',
+    hint: 'Weather, rain forecast, exchange rates, earthquakes or any JSON API: values go to datastreams on a schedule',
+    readings: [{ key: 'status', label: 'Last result ("ok" or the error)', dataType: 'string', auto: true }],
+    inputs: [{ key: 'fetch', label: 'Fetch now (any change asks for an early fetch, at most once a minute)', dataType: 'int', decimals: 0, min: 0, max: 1, auto: true }],
+    wiring: ['No wiring: the server fetches the URL', 'Every device of this project gets the values'] },
+  { type: 'webhook', label: 'Incoming webhook', short: 'Webhook', group: 'Internet', bus: 'cloud', icon: 'webhook',
+    hint: 'A private URL other apps can call: set datastreams from their JSON, or send an SMS through a board with a GSM module',
+    wiring: ['No wiring: other services call the URL', 'For SMS: a device of this project needs a GSM module (firmware 1.7 or newer)'] },
+
   /* ---------------- Custom ---------------- */
   { type: 'custom_uart', label: 'Custom serial (UART / RS485)', short: 'Serial', group: 'Custom', bus: 'uart', icon: 'terminal', hint: 'Any serial module: AT commands, text lines, raw bytes or Modbus RTU',
     baud: 9600, custom: true, console: true, events: 'lines it sends by itself',
@@ -449,10 +459,10 @@ export const MODULES: ModuleDef[] = [
     commands: [{ cmd: 'send', label: 'Send bytes', verb: 'Send to', arg: 'text', hint: 'Hex bytes like 9F 00 00, with {V2} values' }], wiring: SPI_WIRING },
 ];
 
-export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Motors & robots', 'Phone & storage', 'Camera', 'Wireless', 'Custom'];
+export const MODULE_GROUPS = ['Displays', 'Climate & air', 'Light & distance', 'Motion & position', 'Power & weight', 'Flow & counting', 'ID & input', 'Outputs', 'Motors & robots', 'Phone & storage', 'Camera', 'Wireless', 'Internet', 'Custom'];
 export const GROUP_COLOR: Record<string, string> = {
   'Displays': '#60a5fa', 'Climate & air': '#f472b6', 'Light & distance': '#facc15', 'Motion & position': '#2dd4bf', 'Power & weight': '#fb923c',
-  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Motors & robots': '#fb7185', 'Phone & storage': '#f87171', 'Camera': '#a3e635', 'Wireless': '#a5b4fc', 'Custom': '#e2e8f0',
+  'Flow & counting': '#38bdf8', 'ID & input': '#c084fc', 'Outputs': '#4ade80', 'Motors & robots': '#fb7185', 'Phone & storage': '#f87171', 'Camera': '#a3e635', 'Wireless': '#a5b4fc', 'Internet': '#ff5b1f', 'Custom': '#e2e8f0',
 };
 const BY_TYPE = new Map(MODULES.map((d) => [d.type, d]));
 const UNKNOWN: ModuleDef = { type: '?', label: 'Unknown module', short: '?', group: 'Custom', bus: 'pins', icon: 'alert', hint: 'Not known by this app version' };
@@ -463,6 +473,8 @@ export function moduleSpec(m: IoModule): ModuleDef {
   const d = moduleDef(m.type);
   return d.dyn ? { ...d, ...d.dyn(m) } : d;
 }
+/** Runs on the server (Web API, webhook): no pins, not sent to the board. */
+export const isCloud = (m: IoModule | string) => moduleDef(typeof m === 'string' ? m : m.type).bus === 'cloud';
 export function moduleColor(m: IoModule) { return GROUP_COLOR[moduleDef(m.type).group] ?? '#e2e8f0'; }
 export function moduleName(m: IoModule) { return m.name?.trim() || moduleDef(m.type).short; }
 

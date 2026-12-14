@@ -21,7 +21,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
 };
 
 /** Modules only Pro accounts can add. Keep in step with jb_pro_module_count() in 0009_plans.sql. */
-export const PRO_MODULES = new Set(['drive', 'stepper', 'gsm', 'espnow', 'lora', 'nrf24', 'custom_uart', 'custom_i2c', 'custom_spi']);
+export const PRO_MODULES = new Set(['drive', 'stepper', 'gsm', 'espnow', 'lora', 'nrf24', 'custom_uart', 'custom_i2c', 'custom_spi', 'webhook']);
 
 export interface PlanInfo {
   plan: PlanName;
@@ -68,18 +68,24 @@ export function nextMonthStart(now = Date.now()): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
 }
 
-const proModuleCount = (t: Template | undefined) => (t?.io?.modules ?? []).filter((m) => PRO_MODULES.has(m.type)).length;
+/** Free: Web API presets only (Custom URL is Pro), 2 per project; Pro: 20. Same rules as the database. */
+export const WEBAPI_LIMIT = { free: 2, pro: 20 };
+const isProModule = (m: { type: string; opt?: Record<string, unknown> }) => PRO_MODULES.has(m.type) || (m.type === 'webapi' && m.opt?.['preset'] === 'custom');
+const proModuleCount = (t: Template | undefined) => (t?.io?.modules ?? []).filter(isProModule).length;
+const webapiCount = (t: Template | undefined) => (t?.io?.modules ?? []).filter((m) => m.type === 'webapi').length;
 
 /**
  * Why this project can't be saved on this plan, or null when it can.
  * Like the database, it only refuses going further over a limit than the saved version.
  */
 export function planProblem(plan: PlanName, next: Template, saved: Template | undefined): string | null {
+  const web = webapiCount(next), webMax = WEBAPI_LIMIT[plan];
+  if (web > webMax && web > webapiCount(saved)) return `Up to ${webMax} Web API modules per project on your plan.`;
   if (plan === 'pro') return null;
   const lim = PLAN_LIMITS.free.datastreams!;
   const n = next.datastreams.length, before = saved?.datastreams.length ?? 0;
   if (n > lim && n > before) return `Free plan: up to ${lim} datastreams per project (this one would have ${n}). Remove some, or upgrade to Pro.`;
-  if (proModuleCount(next) > proModuleCount(saved)) return 'Free plan: motors & robots, GSM / SMS, radio and custom modules need Pro. Remove the module, or upgrade to Pro.';
+  if (proModuleCount(next) > proModuleCount(saved)) return 'Free plan: motors & robots, GSM / SMS, radio, custom modules, webhooks and Custom URLs need Pro. Remove the module, or upgrade to Pro.';
   return null;
 }
 

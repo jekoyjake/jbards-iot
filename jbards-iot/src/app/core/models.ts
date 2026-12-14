@@ -49,6 +49,8 @@ export interface Template {
   /** Pin setup for the JBards universal firmware (Hardware tab). Undefined until the server supports it. */
   io?: IoConfig;
   createdAt: string;
+  /** Someone else's project, visible because one of its devices is shared with you (read-only, no keys). */
+  shared?: boolean;
 }
 
 /** What a GPIO does on a board running the JBards universal firmware. */
@@ -114,6 +116,10 @@ export interface IoModule {
   group?: string;                           // boards with the same group name talk to each other
   share?: number[];                         // datastreams sent to the group when they change
   recv?: { from: number; to: number }[];    // remote V`from` → local V`to`
+  /* Internet modules (Web API, incoming webhook): JSON field → datastream */
+  map?: { path: string; v: number; scale?: number }[];
+  /** Web API "Custom URL": extra request headers ({{secret:NAME}} allowed). */
+  headers?: { name: string; value: string }[];
   /* drive module: distance sensors for "Avoid obstacles" */
   sens?: { v: number; dir: 'f' | 'fl' | 'fr' | 'l' | 'r' | 'b' }[];
 }
@@ -198,6 +204,20 @@ export interface Device {
   /** Phone numbers for the project's contact names: { Owner: "+639171234567" }. Sent to the board. */
   contacts?: Record<string, string>;
   createdAt: string;
+  /** Set when someone else owns this device and shared it with you. */
+  sharedRole?: ShareRole;
+  /** Name of the person who shared it. */
+  sharedBy?: string;
+}
+
+export type ShareRole = 'viewer' | 'editor';
+/** A device shared with someone (by email). */
+export interface DeviceShare {
+  id: string;
+  deviceId: string;
+  email: string;
+  role: ShareRole;
+  createdAt: string;
 }
 
 /** Latest value per pin, keyed `${deviceId}` → `${pin}` */
@@ -226,7 +246,9 @@ export type AutomationTrigger =
 export type AutomationAction =
   | { type: 'set_pin'; deviceId: string; pin: number; value: string }
   | { type: 'notify'; level: EventLevel; message: string }
-  | { type: 'webhook'; url: string };
+  | { type: 'webhook'; url: string }
+  /** Text through a board with a GSM module (Pro, firmware 1.7+). */
+  | { type: 'sms'; deviceId: string; to: string; message: string };
 
 export interface Automation {
   id: string;
@@ -396,3 +418,20 @@ export interface Photo {
   createdAt: string;
   expiresAt: string;
 }
+
+/* ---------- Internet modules ---------- */
+/** One run of a Web API module (Test button). */
+export interface NetTestResult {
+  ok: boolean;
+  status: string;
+  ms: number;
+  http: number | null;
+  values: Record<string, string>;
+  json: unknown;
+  text: string | null;
+}
+export interface NetRun { moduleId: string; lastRunAt: string | null; nextRunAt: string | null; status: string; ms: number | null; fails: number }
+export interface HookInfo { id: string; moduleId: string; url: string; lastAt: string | null; lastStatus: string | null }
+export interface HookLogEntry { at: string; status: number; note: string }
+export interface SecretInfo { name: string; updatedAt: string }
+export interface SmsLogEntry { id: number; deviceId: string; phone: string; kind: string; status: string; error: string | null; createdAt: string; sentAt: string | null }
