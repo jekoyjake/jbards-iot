@@ -35,7 +35,12 @@ const GENS: { value: Gen; label: string }[] = [
           }
         </div>
       </div>
-      @if (running()) { <div class="live"><span class="dot"></span> Running as <b>{{ device().name }}</b> · {{ syncs() }} syncs</div> }
+      @if (running()) { <div class="live"><span class="dot"></span> Running as <b>{{ device().name }}</b> · {{ syncs() }} syncs{{ lastSync() ? ' · last ' + time(lastSync()!) : '' }}</div> }
+      @if (onBoard(); as ob) {
+        <p class="msg info"><jb-icon name="info" [size]="13" />
+          <span>This project has {{ ob }}. They run on the real ESP32, not here, so they won't react to the simulator
+            (for example, lowering a distance won't make the robot steer). The simulator only sends what you set below and shows what the app and server Automations send back.</span></p>
+      }
       @if (error(); as e) { <p class="msg bad"><jb-icon name="alert" [size]="13" /> {{ e }}</p> }
     </div>
 
@@ -93,6 +98,8 @@ const GENS: { value: Gen; label: string }[] = [
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-success); animation: blink 1.2s infinite; }
     @keyframes blink { 50% { opacity: .3; } }
     .msg.bad { color: var(--c-warning); display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; }
+    .msg.info { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+    .msg.info jb-icon { margin-top: 2px; color: var(--c-secondary); flex: none; }
     .grid2 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
     h4 { margin: 0 0 8px; font-size: 14px; }
     .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--border); }
@@ -123,6 +130,17 @@ export class Simulator implements OnDestroy {
   protected readonly syncs = signal(0);
   protected readonly error = signal<string | null>(null);
   protected readonly log = signal<LogLine[]>([]);
+  protected readonly lastSync = signal<number | null>(null);
+  /** Board-side logic the simulator can't run: "2 board rules and modules (Drive)". */
+  protected readonly onBoard = computed(() => {
+    const io = this.template().io ?? {};
+    const rules = (io.rules ?? []).length;
+    const mods = (io.modules ?? []).filter((m) => m.type !== 'webapi' && m.type !== 'webhook').map((m) => m.name?.trim() || m.type);
+    const parts: string[] = [];
+    if (rules) parts.push(`${rules} board rule${rules === 1 ? '' : 's'} (Logic)`);
+    if (mods.length) parts.push(`module${mods.length === 1 ? '' : 's'} (${mods.slice(0, 3).join(', ')}${mods.length > 3 ? '…' : ''})`);
+    return parts.join(' and ');
+  });
   /** pin → row; set from the latest known values when the panel opens. */
   private readonly rows = signal<Map<number, Row>>(new Map());
   protected readonly sensors = computed(() => this.list().filter((r) => !r.ds.writable));
@@ -208,10 +226,11 @@ export class Simulator implements OnDestroy {
       const res = await this.store.simSync(this.device().authToken, values, this.since);
       this.since = res.serverTime;
       this.syncs.update((n) => n + 1);
+      this.lastSync.set(Date.now());
       this.error.set(null);
       const sent = Object.entries(values);
       if (sent.length) this.push('out', sent.map(([k, v]) => `${k}=${v}`).join('  '));
-      const got = Object.entries(res.pins);
+      const got = Object.entries(res.pins).filter(([k]) => this.template().datastreams.some((d) => d.writable && 'V' + d.pin === k.toUpperCase()));
       for (const [k, v] of got) {
         const pin = Number(k.replace(/^V/i, ''));
         if (this.template().datastreams.some((d) => d.pin === pin)) this.update(pin, { value: v });
