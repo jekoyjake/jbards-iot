@@ -120,6 +120,42 @@ const DRIVE_WHEELS: Record<string, [string, string][]> = {
   tank4: [['fl', 'Front-left'], ['fr', 'Front-right'], ['rl', 'Rear-left'], ['rr', 'Rear-right']],
   mecanum: [['fl', 'Front-left'], ['fr', 'Front-right'], ['rl', 'Rear-left'], ['rr', 'Rear-right']],
 };
+/* ---------------- Stepper drivers: same STEP / DIR signals, different labels, wiring and timing ---------------- */
+export const STEPPER_DRIVERS = [
+  { value: 'a4988', label: 'A4988 / DRV8825 / TMC2208 (small module)' },
+  { value: 'tb6600', label: 'TB6600 (up to 4 A)' },
+  { value: 'dm556', label: 'DM556 / DM542 / DM860 (digital, Leadshine-style)' },
+  { value: 'other', label: 'Other pulse / direction driver' },
+] as const;
+function stepperSpec(m: IoModule): Partial<ModuleDef> {
+  const drv = String(m.opt?.['driver'] ?? 'a4988');
+  const big = drv !== 'a4988';   // optocoupled industrial drivers: PUL± / DIR± / ENA±
+  const options: ModOption[] = [
+    { key: 'driver', label: 'Driver', type: 'select', def: 'a4988', choices: STEPPER_DRIVERS.map((d) => ({ value: d.value, label: d.label })),
+      hint: big ? 'Uses longer pulses and a set-up delay after changing direction, as these drivers need.' : undefined },
+    { key: 'speed', label: 'Speed (steps/s)', type: 'number', def: 800, min: 10, max: 20000,
+      hint: big ? 'Counts microsteps: with the DIP switches on 1600 pulses/rev, 1600 steps/s = 1 turn a second.' : undefined },
+    { key: 'accel', label: 'Acceleration (steps/s²)', type: 'number', def: 2000, min: 10, max: 100000 },
+  ];
+  const pins: ModPin[] = big
+    ? [{ key: 'step', label: 'PUL+ (step)', drives: true }, { key: 'dir', label: 'DIR+ (direction)', drives: true },
+      { key: 'en', label: 'ENA+ (enable)', drives: true, optional: true, hint: 'Optional. Leave ENA unconnected and the motor always holds; wired, it lets the motor go free when idle.' }]
+    : [{ key: 'step', label: 'STEP', drives: true }, { key: 'dir', label: 'DIR', drives: true },
+      { key: 'en', label: 'EN', drives: true, optional: true, hint: 'Turns the motor off when idle (saves power)' }];
+  const wiring = drv === 'a4988'
+    ? ['VMOT → motor supply (8–35 V) with a 100 µF capacitor', 'VDD → 3V3, GND → GND', 'STEP / DIR (/ EN) → their pins', 'RESET → SLEEP (link them)',
+      'Set the current limit with the small screw before running']
+    : [
+      'Common ground: PUL−, DIR− and ENA− → board GND',
+      'A+ / A− and B+ / B− → the motor coils (check the motor datasheet for pairs)',
+      `VCC / GND → motor supply (${drv === 'tb6600' ? '9–42 V DC' : drv === 'dm556' ? '20–50 V DC' : 'as the driver says'}), not from the board`,
+      'Set current and microsteps with the DIP switches, with the power off',
+      '3.3 V signals work with most of these drivers. If steps are missed, add a 74HCT245 level shifter to 5 V',
+    ];
+  return { pins, options, wiring,
+    power: big ? 'The driver needs its own motor supply. Never connect or disconnect the motor while it is powered.' : undefined };
+}
+
 /** Where a distance sensor points, for "Avoid obstacles". */
 export const SENSOR_DIRS = [
   { value: 'f', label: 'Front' }, { value: 'fl', label: 'Front-left' }, { value: 'fr', label: 'Front-right' },
@@ -345,16 +381,14 @@ export const MODULES: ModuleDef[] = [
       { cmd: 'tone', label: 'Tone', verb: 'Tone on', arg: 'x', argLabel: 'Hz (0.5 s)', min: 50, max: 10000, def: 1000 },
       { cmd: 'stop', label: 'Stop', verb: 'Stop', arg: 'none' }],
     wiring: ['+ → its pin', '− → GND', 'Loud buzzers: drive them through a transistor'] },
-  { type: 'stepper', label: 'Stepper motor (A4988 / DRV8825)', short: 'Stepper', group: 'Motors & robots', bus: 'pins', icon: 'refresh', hint: 'Exact moves: curtains, feeders, valves',
-    pins: [{ key: 'step', label: 'STEP', drives: true }, { key: 'dir', label: 'DIR', drives: true }, { key: 'en', label: 'EN', drives: true, optional: true, hint: 'Turns the motor off when idle (saves power)' }],
-    options: [{ key: 'speed', label: 'Speed (steps/s)', type: 'number', def: 800, min: 10, max: 20000 },
-      { key: 'accel', label: 'Acceleration (steps/s²)', type: 'number', def: 2000, min: 10, max: 100000 }],
+  { type: 'stepper', label: 'Stepper motor (A4988, DRV8825, TMC2208, TB6600, DM556, DM542)', short: 'Stepper', group: 'Motors & robots', bus: 'pins', icon: 'refresh',
+    hint: 'Exact moves: curtains, feeders, valves, CNC axes. Small modules or TB6600 / DM556 industrial drivers',
     inputs: [{ key: 'target', label: 'Goes to the position in' }],
     readings: [{ key: 'pos', label: 'Position', dataType: 'int', decimals: 0, min: -1000000, max: 1000000, auto: true }],
     commands: [{ cmd: 'move', label: 'Move', verb: 'Move', arg: 'x', argLabel: 'steps (− = back)', def: 200 },
       { cmd: 'goto', label: 'Go to position', verb: 'Go to position on', arg: 'x', argLabel: 'position', def: 0 },
       { cmd: 'zero', label: 'Set position 0', verb: 'Set position 0 on', arg: 'none' }, { cmd: 'stop', label: 'Stop', verb: 'Stop', arg: 'none' }],
-    wiring: ['VMOT → motor supply (8–35 V) with a 100 µF capacitor', 'VDD → 3V3, GND → GND', 'STEP / DIR (/ EN) → their pins', 'RESET → SLEEP (link them)'] },
+    ...stepperSpec({ id: '', type: 'stepper' }), dyn: stepperSpec },
   { type: 'dfplayer', label: 'MP3 player (DFPlayer Mini)', short: 'MP3', group: 'Outputs', bus: 'uart', icon: 'play', hint: 'Voice messages and sounds from a microSD card',
     baud: 9600, events: '"finished 3" when track 3 ends',
     pins: [{ key: 'rx', label: 'RX (to player TX)', optional: true }, { key: 'tx', label: 'TX (to player RX)', drives: true }],

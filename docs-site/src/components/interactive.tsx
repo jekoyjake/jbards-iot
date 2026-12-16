@@ -174,7 +174,7 @@ export const MODULES: { name: string; group: string; pro?: boolean; uno?: boolea
   { name: 'IR receiver (VS1838B)', group: 'ID & input' }, { name: '433 MHz receiver', group: 'ID & input' },
   { name: 'RGB LED strip (WS2812)', group: 'Outputs' }, { name: 'Buzzer', group: 'Outputs', uno: true }, { name: 'MP3 player (DFPlayer Mini)', group: 'Outputs' },
   { name: 'IR transmitter', group: 'Outputs' }, { name: '433 MHz transmitter', group: 'Outputs' },
-  { name: 'DC motors / robot wheels', group: 'Motors & robots', pro: true }, { name: 'Stepper motor (A4988 / DRV8825)', group: 'Motors & robots', pro: true },
+  { name: 'DC motors / robot wheels', group: 'Motors & robots', pro: true }, { name: 'Stepper motor (A4988, DRV8825, TMC2208, TB6600, DM556, DM542)', group: 'Motors & robots', pro: true },
   { name: 'SIM800L / SIM900 (GSM)', group: 'Phone & storage', pro: true }, { name: 'microSD card logger', group: 'Phone & storage' },
   { name: 'ESP-NOW (board to board)', group: 'Wireless', pro: true }, { name: 'LoRa (SX1276 / RA-02)', group: 'Wireless', pro: true }, { name: 'nRF24L01 2.4 GHz', group: 'Wireless', pro: true },
   { name: 'Camera (ESP32-CAM)', group: 'Camera' },

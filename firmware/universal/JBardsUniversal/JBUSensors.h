@@ -850,9 +850,14 @@ class BuzzerModule : public Module {
   }
 };
 
-/* ---------------- Stepper (STEP / DIR driver) ---------------- */
+/* ---------------- Stepper (STEP / DIR driver: A4988, DRV8825, TMC2208, TB6600, DM556…) ---------------- */
 class StepperModule : public Module {
   int stepPin = -1, dirPin = -1, enPin = -1;
+  // Small modules take 1 µs pulses; optocoupled drivers (TB6600, DM556) need ≥ 2.5 µs pulses,
+  // ≥ 5 µs between DIR and the next pulse, and time after ENA before the first pulse.
+  uint8_t pulseUs = 3, dirUs = 2;
+  uint32_t enLeadUs = 100;
+  bool enabled = false;
   float maxSpeed = 800, accel = 2000;
   volatile int32_t pos = 0, target = 0;
   volatile float speed = 0;   // steps/s, always ≥ 0
@@ -871,10 +876,10 @@ class StepperModule : public Module {
     float minSpeed = sqrtf(accel);   // first step after ~1/sqrt(a) s
     float dt = speed > 0 ? 1 / speed : 1 / minSpeed;
     speed = slowDown ? max(minSpeed, speed - accel * dt) : min(maxSpeed, max(minSpeed, speed + accel * dt));
-    if (dir != want && (speed <= minSpeed || dir == 0)) { dir = want; digitalWrite(dirPin, dir > 0 ? HIGH : LOW); delayMicroseconds(2); }
+    if (dir != want && (speed <= minSpeed || dir == 0)) { dir = want; digitalWrite(dirPin, dir > 0 ? HIGH : LOW); delayMicroseconds(dirUs); }
     if (dir != 0 && (togo != 0 || slowDown)) {
       digitalWrite(stepPin, HIGH);
-      delayMicroseconds(3);
+      delayMicroseconds(pulseUs);
       digitalWrite(stepPin, LOW);
       pos += dir;
     }
@@ -882,16 +887,18 @@ class StepperModule : public Module {
   }
   void go() {
     if (running || target == pos) return;
-    if (enPin >= 0) digitalWrite(enPin, LOW);
+    uint32_t lead = 100;
+    if (enPin >= 0 && !enabled) { digitalWrite(enPin, LOW); enabled = true; lead = enLeadUs; }   // let the driver wake up first
     running = true;
     speed = 0;
-    esp_timer_start_once(timer, 100);
+    esp_timer_start_once(timer, lead);
   }
  public:
   bool configure(JsonObjectConst j) override {
     stepPin = modPin(j, "step"); dirPin = modPin(j, "dir"); enPin = modPin(j, "en");
     maxSpeed = constrain(j["opt"]["speed"] | 800.0f, 10.0f, 20000.0f);
     accel = constrain(j["opt"]["accel"] | 2000.0f, 10.0f, 100000.0f);
+    if (strcmp(j["opt"]["driver"] | "a4988", "a4988")) { pulseUs = 5; dirUs = 6; enLeadUs = 20000; }   // TB6600, DM556, others
     if (!pinOk(stepPin, true) || !pinOk(dirPin, true) || (enPin >= 0 && !pinOk(enPin, true))) { log("STEP / DIR / EN pins can't be used"); return false; }
     return true;
   }
@@ -907,7 +914,7 @@ class StepperModule : public Module {
   }
   void tick(uint32_t now) override {
     if (running) idleAt = now + 1000;
-    else if (enPin >= 0 && idleAt && (int32_t)(now - idleAt) >= 0) { digitalWrite(enPin, HIGH); idleAt = 0; }
+    else if (enPin >= 0 && idleAt && (int32_t)(now - idleAt) >= 0) { digitalWrite(enPin, HIGH); enabled = false; idleAt = 0; }
     if ((int32_t)(now - reportAt) >= 0 && pos != reported) {   // position while moving: twice a second
       reportAt = now + 500;
       reported = pos;
