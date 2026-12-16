@@ -134,7 +134,7 @@ const GENS: { value: Gen; label: string }[] = [
     .led { width: 14px; height: 14px; border-radius: 50%; background: var(--surface-strong); border: 1px solid var(--border-strong); }
     .led.on { background: var(--c-primary); border-color: var(--c-primary); }
     .logh { margin-top: 14px; }
-    .log { max-height: 220px; overflow: auto; font-size: 11.5px; line-height: 1.6; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .log { max-height: 220px; overflow: auto; font-size: 11.5px; line-height: 1.6; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; }
     .log .in { color: var(--c-secondary); } .log .err { color: var(--c-warning); } .log .board { color: var(--text-muted); font-style: italic; }
     .drive { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
     .drive h4 { display: flex; gap: 8px; align-items: center; }

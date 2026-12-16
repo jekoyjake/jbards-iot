@@ -73,7 +73,7 @@ class _DeviceTile extends StatelessWidget {
           child: Row(children: [
             Container(
               width: 44, height: 44,
-              decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(rLg)),
               child: Icon(Icons.memory, color: c),
             ),
             const SizedBox(width: 14),

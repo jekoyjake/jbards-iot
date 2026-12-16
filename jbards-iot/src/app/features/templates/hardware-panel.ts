@@ -366,9 +366,9 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
     .lbl { font-size: 12px; color: var(--text-muted); border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: var(--radius-sm); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border); }
-    .pnote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); padding: 6px 8px; border-radius: 8px; background: var(--surface); }
+    .pnote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); padding: 6px 8px; border-radius: var(--radius-md); background: var(--surface); }
     .pnote.warn { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 8%, transparent); }
-    .current { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+    .current { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); }
     .current p { margin: 0; }
     .current .k, .grp { font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--text-faint); }
     .current .v { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -392,7 +392,7 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
     .pick p { margin: 0; }
 
     .buses { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
-    .bus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; box-shadow: inset 3px 0 0 var(--c); }
+    .bus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: inset 3px 0 0 var(--c); }
     .bus > b { grid-column: 1 / -1; font-size: 13px; }
     .bus > small { grid-column: 1 / -1; color: var(--text-faint); font-size: 11.5px; margin-top: -4px; }
     .bus .input { height: 32px; }

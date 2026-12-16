@@ -162,7 +162,7 @@ export class Gauge {
     svg { display: block; overflow: visible; touch-action: none; }
     .axis { font: 10px var(--font-mono); fill: var(--text-faint); }
     .tip { position: absolute; transform: translateX(-50%) translateY(-100%); pointer-events: none; white-space: nowrap;
-      background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px;
+      background: var(--surface-strong); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 6px 10px;
       font-size: 11px; box-shadow: var(--shadow-2); z-index: 2; }
     .tip .t { font-family: var(--font-mono); color: var(--text-muted); margin-bottom: 2px; }
     .tip .r { display: flex; align-items: center; gap: 6px; }

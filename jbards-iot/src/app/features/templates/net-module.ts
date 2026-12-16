@@ -246,14 +246,14 @@ const everyLabel = (n: number) => (n < 60 ? `${n} min` : n < 1440 ? `${n / 60} h
     .rhead b { color: var(--c-success); }
     .result.bad .rhead b { color: var(--c-warning); }
     .vals { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }
-    .tree { max-height: 260px; overflow: auto; margin-top: 4px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+    .tree { max-height: 260px; overflow: auto; margin-top: 4px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 12px; }
     .leaf, .node { display: flex; gap: 8px; width: 100%; padding: 3px 8px; border: 0; background: none; color: var(--text); text-align: left; font: inherit; align-items: center; }
     .leaf { cursor: pointer; }
     .leaf:hover { background: color-mix(in srgb, var(--c-primary) 10%, transparent); }
     .leaf .k, .node { color: var(--text-muted); }
     .leaf .v { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
     .leaf jb-icon { color: var(--c-success); }
-    .raw { margin: 6px 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; overflow: auto; white-space: pre-wrap; word-break: break-all; max-height: 200px; }
+    .raw { margin: 6px 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 11.5px; overflow: auto; white-space: pre-wrap; word-break: break-all; max-height: 200px; }
     .secret { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--c-primary); border-radius: var(--radius-md); }
     .secret p { margin: 0; font-size: 12.5px; }
     .reply { margin-top: 10px; max-width: 420px; }

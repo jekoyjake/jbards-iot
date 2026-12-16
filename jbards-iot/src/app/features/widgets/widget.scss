@@ -4,7 +4,7 @@
 
 header { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .title { font: 600 var(--fs-xs) var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); flex: 1; }
-.pin { font: 600 10px var(--font-mono); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); padding: 1px 6px; border-radius: 4px; }
+.pin { font: 600 10px var(--font-mono); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); padding: 1px 6px; border-radius: var(--radius-sm); }
 
 .body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fill { flex: 1; min-height: 0; }

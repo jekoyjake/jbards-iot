@@ -179,7 +179,7 @@ function format(text: string): string {
     .msg.ai { align-self: flex-start; display: flex; gap: 10px; background: var(--surface); border: 1px solid var(--border); }
     .msg.ai.err { border-color: color-mix(in srgb, var(--c-danger) 50%, var(--border)); color: var(--c-danger); }
     .who { flex: none; color: var(--c-primary); margin-top: 2px; }
-    .msg :is(pre) { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; overflow-x: auto; font-size: 12.5px; margin: 6px 0; }
+    .msg :is(pre) { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px; overflow-x: auto; font-size: 12.5px; margin: 6px 0; }
     .msg :is(code) { font-family: var(--font-mono); font-size: 12.5px; background: var(--bg); padding: 1px 5px; border-radius: var(--radius-sm); }
     .cost { align-self: flex-start; font-size: 10.5px; color: var(--text-faint); margin: -6px 0 0 6px; }
     .steps { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
@@ -194,7 +194,7 @@ function format(text: string): string {
     .empty p { margin: 0; font-size: 16px; color: var(--text); }
     .examples { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
     .ex { white-space: normal; text-align: left; height: auto; padding: 8px 12px; line-height: 1.4; }
-    .confirm { display: flex; gap: 12px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px;
+    .confirm { display: flex; gap: 12px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-lg);
       border: 1px solid color-mix(in srgb, var(--c-warning) 55%, var(--border)); background: color-mix(in srgb, var(--c-warning) 8%, var(--surface)); }
     .confirm b { display: flex; gap: 6px; align-items: center; }
     .msg.ai ::ng-deep table { border-collapse: collapse; margin: 6px 0; font-size: 13px; display: block; overflow-x: auto; max-width: 100%; }

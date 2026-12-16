@@ -67,7 +67,7 @@ import { Icon } from '../../shared/icon';
     .person { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-md); }
     .person .grow { flex: 1; }
     .person .input.sm { width: 110px; height: 32px; }
-    .avatar { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--c-primary); color: var(--c-on-primary); font-weight: 700; font-size: 12px; flex: none; }
+    .avatar { width: 28px; height: 28px; border-radius: var(--radius-md); display: grid; place-items: center; background: var(--c-primary); color: var(--c-on-primary); font-weight: 700; font-size: 12px; flex: none; }
     @media (max-width: 520px) { .add { flex-wrap: wrap; } .add .role { flex: 1; } }
   `],
 })

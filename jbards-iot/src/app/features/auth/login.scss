@@ -12,7 +12,7 @@
 .r1 { width: 300px; height: 300px; } .r2 { width: 200px; height: 200px; animation-direction: reverse; animation-duration: 28s; } .r3 { width: 340px; height: 340px; border-style: solid; border-color: var(--border); }
 .core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: var(--radius-xl); display: grid; place-items: center; color: var(--c-on-primary);
   background: var(--c-primary); border: 0; }
-.node { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 12px; display: grid; place-items: center;
+.node { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: var(--radius-lg); display: grid; place-items: center;
   background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text);
   transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); animation: float 6s ease-in-out infinite; box-shadow: var(--shadow-1); }
 .node:nth-child(odd) { color: var(--c-primary); animation-delay: -2s; }

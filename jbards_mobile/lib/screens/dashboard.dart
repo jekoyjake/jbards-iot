@@ -103,7 +103,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: cWarn.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: cWarn.withValues(alpha: .12), borderRadius: BorderRadius.circular(rLg)),
             child: const Row(children: [
               Icon(Icons.wifi_off, size: 18, color: cWarn),
               SizedBox(width: 8),
@@ -194,7 +194,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             for (final e in widgetCatalog.entries)
               InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(rLg),
                 onTap: () => Navigator.pop(context, e.key),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(iconFor(e.key), size: 28, color: cPrimary),

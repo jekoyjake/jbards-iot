@@ -1,5 +1,5 @@
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); margin-bottom: var(--sp-3); }
-.hero-ico { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; color: var(--c);
+.hero-ico { width: 56px; height: 56px; border-radius: var(--radius-xl); display: grid; place-items: center; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
   box-shadow: 0 0 30px color-mix(in srgb, var(--c) 25%, transparent); }
 .page-header p span { display: inline-flex; align-items: center; gap: 6px; }

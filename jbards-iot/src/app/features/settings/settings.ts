@@ -183,7 +183,7 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
     .keyrow .grow { min-width: 0; display: flex; flex-direction: column; }
     .keyrow .mono { white-space: nowrap; }
     .keyrow .btn { flex: none; }
-    .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font: 700 var(--fs-lg) var(--font-display); background: var(--c-primary); color: var(--c-on-primary); }
+    .avatar { width: 44px; height: 44px; border-radius: var(--radius-lg); display: grid; place-items: center; font: 700 var(--fs-lg) var(--font-display); background: var(--c-primary); color: var(--c-on-primary); }
     .keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; align-items: center; }
     .note { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); color: var(--c-info, var(--text-muted)); }
     .newkey { padding: var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--c-success); background: rgba(52, 211, 153, .06); gap: var(--sp-2); }

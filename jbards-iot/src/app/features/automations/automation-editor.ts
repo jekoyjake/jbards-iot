@@ -152,7 +152,7 @@ import { Icon } from '../../shared/icon';
     .hint.warn { color: var(--c-warning); display: flex; align-items: center; gap: 6px; }
     .input.bad { border-color: var(--c-warning); }
     .days { display: flex; gap: 4px; }
-    .days button { width: 44px; height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 12px var(--font-body); }
+    .days button { width: 44px; height: 36px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 12px var(--font-body); }
     .days button.on { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
     .action { display: flex; gap: var(--sp-2); align-items: center; }
     .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--surface-hover); color: var(--text); flex: none; }

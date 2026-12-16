@@ -1,5 +1,5 @@
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); margin-bottom: var(--sp-3); }
-.hero-ico { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; color: var(--c);
+.hero-ico { width: 56px; height: 56px; border-radius: var(--radius-xl); display: grid; place-items: center; color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
 
 .builder { display: grid; grid-template-columns: 184px minmax(0, 1fr) 264px; gap: var(--sp-4); align-items: start; }
@@ -13,7 +13,7 @@
 .pal strong { display: block; font-size: var(--fs-sm); font-weight: 500; }
 .pal small { font: 10px var(--font-mono); color: var(--text-faint); }
 .pal > span:nth-child(2) { flex: 1; }
-.pi { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--bg-elev); border: 1px solid var(--border); color: var(--c-primary); }
+.pi { width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg-elev); border: 1px solid var(--border); color: var(--c-primary); }
 .add { position: absolute; right: 8px; opacity: 0; transition: opacity var(--dur-fast); }
 .pal strong { white-space: nowrap; }
 .canvas { min-width: 0; padding: var(--sp-4); border-radius: var(--r-lg); border: 1px dashed var(--border); background: color-mix(in srgb, var(--bg) 40%, transparent); }
@@ -26,7 +26,7 @@
 .pinin { display: flex; align-items: center; gap: 4px; font: 600 12px var(--font-mono); color: var(--c-primary); }
 .pinin .input { width: 70px; }
 .input.bad { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-danger); }
-.swatch { width: 34px; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg-elev); cursor: pointer; }
+.swatch { width: 34px; height: 34px; padding: 2px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg-elev); cursor: pointer; }
 
 .picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .picker button { width: 40px; height: 40px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }

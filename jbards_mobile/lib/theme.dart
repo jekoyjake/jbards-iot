@@ -20,8 +20,8 @@ Color hexColor(String? hex, [Color fallback = cPrimary]) {
 String colorHex(Color c) =>
     '#${(c.r * 255).round().toRadixString(16).padLeft(2, '0')}${(c.g * 255).round().toRadixString(16).padLeft(2, '0')}${(c.b * 255).round().toRadixString(16).padLeft(2, '0')}';
 
-/// Radius scale: tags 4 · buttons & inputs 8 · cards 12 · dialogs 16.
-const double rSm = 4, rMd = 8, rLg = 12, rXl = 16;
+/// Radius scale: tags 2 · buttons & inputs 6 · cards 8 · dialogs 12.
+const double rSm = 2, rMd = 6, rLg = 8, rXl = 12;
 
 ThemeData appTheme(Brightness b) {
   final dark = b == Brightness.dark;

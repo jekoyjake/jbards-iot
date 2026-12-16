@@ -154,7 +154,7 @@ const REST: { group: string; items: Endpoint[] }[] = [
     .kv > span:first-child { width: 80px; flex: none; color: var(--text-muted); }
     .grow { flex: 1; min-width: 0; }
     code { font: 12.5px var(--font-mono); word-break: break-all; }
-    .code { margin: 4px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font: 12px/1.5 var(--font-mono); overflow-x: auto; white-space: pre-wrap; }
+    .code { margin: 4px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); font: 12px/1.5 var(--font-mono); overflow-x: auto; white-space: pre-wrap; }
     .code.sm { margin: 0 0 8px 62px; padding: 6px 10px; }
     .ep { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--border); flex-wrap: wrap; }
     .ep:first-of-type { border-top: 0; }

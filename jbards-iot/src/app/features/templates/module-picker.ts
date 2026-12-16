@@ -39,7 +39,7 @@ import { Icon } from '../../shared/icon';
     :host { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; }
     .backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .55); }
     .dlg { position: relative; width: min(860px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px; padding: 18px;
-      background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: 0 30px 80px rgb(0 0 0 / .5); }
+      background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: var(--radius-xl); box-shadow: 0 30px 80px rgb(0 0 0 / .5); }
     .top { display: flex; justify-content: space-between; gap: 12px; }
     .top h3 { margin: 0; }
     .top p { margin: 2px 0 0; }
@@ -51,7 +51,7 @@ import { Icon } from '../../shared/icon';
       border-radius: var(--radius-md); padding: 8px 10px; cursor: pointer; font: 500 13px var(--font-body); }
     .item:hover:not(:disabled) { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
     .item:disabled { opacity: .5; cursor: not-allowed; }
-    .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+    .ic { width: 28px; height: 28px; border-radius: var(--radius-md); display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
     .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .txt small { color: var(--text-faint); font-size: 11.5px; line-height: 1.3; }
     .item:disabled small { color: var(--c-warning); }

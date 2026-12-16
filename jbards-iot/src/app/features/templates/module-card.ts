@@ -354,11 +354,11 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
       }
     </div>`,
   styles: `
-    .how { margin: 4px 0 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; color: var(--text-muted);
+    .how { margin: 4px 0 10px; padding: 8px 12px; border-radius: var(--radius-md); font-size: 13px; line-height: 1.5; color: var(--text-muted);
       background: color-mix(in srgb, var(--c-primary, #ff5b1f) 7%, transparent); }
-    .mod { border: 1px solid var(--border); border-radius: 12px; box-shadow: inset 3px 0 0 var(--c); margin-top: var(--sp-3); }
+    .mod { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: inset 3px 0 0 var(--c); margin-top: var(--sp-3); }
     .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
-    .tog { border: 0; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; flex: none; }
+    .tog { border: 0; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); width: 30px; height: 30px; border-radius: var(--radius-md); cursor: pointer; display: grid; place-items: center; flex: none; }
     .name { width: 150px; height: 30px; font-weight: 600; }
     .type { flex: 1; font-size: 12.5px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .badge.warn { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; padding: 1px 7px; border-radius: var(--radius-sm); color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 12%, transparent); }

@@ -474,7 +474,7 @@ class _TerminalState extends State<_Terminal> {
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .35), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: .35), borderRadius: BorderRadius.circular(rMd)),
             child: ListView(reverse: true, children: [
               for (final l in _lines.reversed)
                 Text(l, style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: l.startsWith('>') ? cPrimary : const Color(0xFFE2E8F0))),

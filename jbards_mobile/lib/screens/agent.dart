@@ -369,7 +369,7 @@ class _Approve extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: cWarn.withValues(alpha: .1), border: Border.all(color: cWarn.withValues(alpha: .5)), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: cWarn.withValues(alpha: .1), border: Border.all(color: cWarn.withValues(alpha: .5)), borderRadius: BorderRadius.circular(rLg)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('The agent wants to: ${pending['title'] ?? pending['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),

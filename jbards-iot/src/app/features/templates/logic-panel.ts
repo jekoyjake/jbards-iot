@@ -343,7 +343,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .rule.selected { border-color: var(--c-primary); }
     .rule.off { opacity: .6; }
     .rule header { display: flex; align-items: center; gap: var(--sp-2); }
-    .name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; color: var(--text); font: 600 15px var(--font-body); }
+    .name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); padding: 4px 8px; color: var(--text); font: 600 15px var(--font-body); }
     .name:hover, .name:focus { border-color: var(--border-strong); outline: none; }
     .badge { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--font-mono); color: var(--c-success, #34d399); padding: 2px 8px; border-radius: var(--radius-sm);
       background: color-mix(in srgb, var(--c-success, #34d399) 14%, transparent); white-space: nowrap; }
@@ -355,7 +355,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .switch input:checked + span::after { transform: translateX(14px); }
 
     .zone { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 8px 8px 74px; min-height: 48px;
-      border: 1px dashed transparent; border-radius: 12px; background: var(--bg-elev); transition: border-color var(--dur-fast), background var(--dur-fast); }
+      border: 1px dashed transparent; border-radius: var(--radius-lg); background: var(--bg-elev); transition: border-color var(--dur-fast), background var(--dur-fast); }
     .zone.compact { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
     .zone.over { border-color: var(--g); background: color-mix(in srgb, var(--g) 8%, var(--bg-elev)); }
     .zl { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--g); }
@@ -368,7 +368,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .blk .num { width: 84px; }
     .blk .op { width: 64px; }
     .blk .phone { width: 150px; }
-    .ctc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 8px; }
+    .ctc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-md); }
     .ctc button { border: 0; background: none; color: var(--text-faint); cursor: pointer; font-size: 15px; line-height: 1; }
     .ctc .grow { flex: 1; }
     .rchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 4px 2px 9px; border-radius: var(--radius-sm); border: 1px solid var(--c-primary); color: var(--c-primary); }

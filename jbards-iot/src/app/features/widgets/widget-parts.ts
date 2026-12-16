@@ -39,7 +39,7 @@ const RANGES = [
     .legend { display: flex; gap: 12px; flex: 1; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend i { width: 10px; height: 3px; border-radius: 2px; }
-    .ranges { display: flex; gap: 2px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+    .ranges { display: flex; gap: 2px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 2px; }
     .ranges button { border: 0; background: none; color: var(--text-faint); font: 600 11px var(--font-mono); padding: 4px 8px; border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; }
     .ranges button:hover { color: var(--text); }
     .ranges button.on { background: var(--surface-hover); color: var(--c-primary); }
@@ -130,10 +130,10 @@ function demoCurve(i: number): TelemetryPoint[] {
     </div>
     <form (submit)="send($event, cmd)"><span>$</span><input #cmd placeholder="command" aria-label="Terminal input" [disabled]="preview()" autocomplete="off" /></form>`,
   styles: `
-    .screen { flex: 1; min-height: 0; overflow-y: auto; background: #02040a; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    .screen { flex: 1; min-height: 0; overflow-y: auto; background: #02040a; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px;
       font: 12px/1.6 var(--font-mono); color: #9fb3d1; }
     .screen .in { color: var(--c-success); } .screen .out { color: #ff5b1f; }
-    form { display: flex; align-items: center; gap: 8px; background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 10px; }
+    form { display: flex; align-items: center; gap: 8px; background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 0 10px; }
     form span { color: var(--c-primary); font-family: var(--font-mono); }
     input { flex: 1; height: 34px; background: none; border: 0; outline: none; color: var(--text); font: 12px var(--font-mono); }
   `,
@@ -287,7 +287,7 @@ interface Shot { photo: Photo; url: string }
     .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .note { margin: 0; font-size: 11px; color: var(--text-faint); }
     .full { position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, .85); display: grid; place-items: center; padding: 16px; cursor: zoom-out; }
-    .full img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+    .full img { max-width: 100%; max-height: 100%; border-radius: var(--radius-md); }
   `,
 })
 export class CameraWidget implements OnDestroy {
