@@ -20,6 +20,9 @@ Color hexColor(String? hex, [Color fallback = cPrimary]) {
 String colorHex(Color c) =>
     '#${(c.r * 255).round().toRadixString(16).padLeft(2, '0')}${(c.g * 255).round().toRadixString(16).padLeft(2, '0')}${(c.b * 255).round().toRadixString(16).padLeft(2, '0')}';
 
+/// Radius scale: tags 4 · buttons & inputs 8 · cards 12 · dialogs 16.
+const double rSm = 4, rMd = 8, rLg = 12, rXl = 16;
+
 ThemeData appTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: cPrimary, brightness: b).copyWith(
@@ -35,13 +38,19 @@ ThemeData appTheme(Brightness b) {
       color: dark ? cSurface : Colors.white,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: dark ? cBorder : const Color(0xFFE5E1D8))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rLg), side: BorderSide(color: dark ? cBorder : const Color(0xFFE5E1D8))),
     ),
     appBarTheme: AppBarTheme(backgroundColor: dark ? cBg : const Color(0xFFF6F4EF), elevation: 0, scrolledUnderElevation: 0),
     inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(rMd)),
       isDense: true,
     ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rMd)))),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rMd)))),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rMd)))),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rMd)))),
+    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rXl))),
+    chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(rSm))),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: dark ? cSurface : Colors.white, indicatorColor: cPrimary.withValues(alpha: .2)),
   );
 }

@@ -10,7 +10,7 @@
 .orbit { position: relative; width: 340px; height: 340px; align-self: flex-start; margin-top: var(--sp-10); }
 .ring { position: absolute; inset: 0; margin: auto; border-radius: 50%; border: 1px dashed var(--border-strong); animation: spin 40s linear infinite; }
 .r1 { width: 300px; height: 300px; } .r2 { width: 200px; height: 200px; animation-direction: reverse; animation-duration: 28s; } .r3 { width: 340px; height: 340px; border-style: solid; border-color: var(--border); }
-.core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; color: var(--c-on-primary);
+.core { position: absolute; inset: 0; margin: auto; width: 96px; height: 96px; border-radius: var(--radius-xl); display: grid; place-items: center; color: var(--c-on-primary);
   background: var(--c-primary); border: 0; }
 .node { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 12px; display: grid; place-items: center;
   background: var(--surface-strong); border: 1px solid var(--border-strong); color: var(--text);
@@ -36,5 +36,5 @@ form h2 { font-size: var(--fs-2xl); margin-top: calc(-1 * var(--sp-2)); }
 .link:hover { text-decoration: underline; }
 .sent { width: min(420px, 100%); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-8); text-align: center; align-items: center; }
 .sent p { margin: 0; }
-.mail { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: var(--c-success);
+.mail { width: 64px; height: 64px; border-radius: var(--radius-xl); display: grid; place-items: center; color: var(--c-success);
   background: color-mix(in srgb, var(--c-success) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c-success) 45%, transparent); }

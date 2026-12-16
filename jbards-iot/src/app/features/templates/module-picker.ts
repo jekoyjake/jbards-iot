@@ -48,15 +48,15 @@ import { Icon } from '../../shared/icon';
     h4 { margin: 14px 0 6px; font: 700 10.5px var(--font-mono); letter-spacing: .14em; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
     .item { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text);
-      border-radius: 10px; padding: 8px 10px; cursor: pointer; font: 500 13px var(--font-body); }
+      border-radius: var(--radius-md); padding: 8px 10px; cursor: pointer; font: 500 13px var(--font-body); }
     .item:hover:not(:disabled) { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
     .item:disabled { opacity: .5; cursor: not-allowed; }
     .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
     .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .txt small { color: var(--text-faint); font-size: 11.5px; line-height: 1.3; }
     .item:disabled small { color: var(--c-warning); }
-    .pro { font-size: 9.5px; font-weight: 700; color: #fbbf24; border: 1px solid color-mix(in srgb, #fbbf24 50%, transparent); border-radius: 6px; padding: 1px 5px; flex: none; }
-    .bus { font-size: 10px; color: var(--text-faint); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; flex: none; }
+    .pro { font-size: 9.5px; font-weight: 700; color: #fbbf24; border: 1px solid color-mix(in srgb, #fbbf24 50%, transparent); border-radius: var(--radius-sm); padding: 1px 5px; flex: none; }
+    .bus { font-size: 10px; color: var(--text-faint); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1px 5px; flex: none; }
   `,
 })
 export class ModulePicker {

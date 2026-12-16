@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IOT_BACKEND } from '../../core/backend/backend';
 import { DemoBackend } from '../../core/backend/demo-backend';
@@ -94,8 +94,10 @@ import { ConnectPanel } from './connect-panel';
     .manual summary { cursor: pointer; }
   `,
 })
-export class ProvisionDialog {
+export class ProvisionDialog implements OnInit {
   readonly closed = output<Device | null>();
+  /** Opened from a project's "Add device": skip the project question. */
+  readonly project = input<string>();
   protected readonly store = inject(IotStore);
   private readonly api = inject(IOT_BACKEND);
   protected readonly isDemo = this.api instanceof DemoBackend;
@@ -119,6 +121,11 @@ export class ProvisionDialog {
       const fresh = this.store.devices().find((d) => d.templateId === this.templateId() && !this.known.has(d.id));
       if (fresh) this.closed.emit(fresh);
     });
+  }
+
+  ngOnInit() {
+    const p = this.project();
+    if (p && this.store.templateMap().has(p)) { this.templateId.set(p); this.step.set('flash'); }
   }
 
   protected countFor(id: string) { return this.store.devices().filter((d) => d.templateId === id).length; }

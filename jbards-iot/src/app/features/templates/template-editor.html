@@ -1,6 +1,6 @@
 @if (draft(); as t) {
   <div class="page">
-    <a routerLink="/templates" class="back text-sm"><jb-icon name="arrowLeft" [size]="14" /> Projects</a>
+    <a routerLink="/devices" class="back text-sm"><jb-icon name="arrowLeft" [size]="14" /> Devices</a>
     <div class="page-header">
       <div class="row" style="gap:var(--sp-4)">
         <span class="hero-ico" [style.--c]="t.color"><jb-icon [name]="t.icon" [size]="26" /></span>
@@ -71,6 +71,21 @@
                       </select></div>
                   }
                   <span class="hint">Mecanum: set X to Sideways, and add a second joystick (or a slider) for Turn.</span>
+                } @else if (w.type === 'camera') {
+                  <div class="field"><label for="wcam">Camera board</label>
+                    <select id="wcam" class="input" (change)="setOption('cameraDevice', $any($event.target).value || undefined)">
+                      <option value="" [selected]="!w.options?.['cameraDevice']">This device (the board showing the dashboard)</option>
+                      @for (d of cameraBoards(); track d.id) { <option [value]="d.id" [selected]="w.options?.['cameraDevice'] === d.id">{{ d.name }} · {{ d.project }}</option> }
+                    </select>
+                    <span class="hint">Pick your ESP32-CAM to show its photos on the dashboards of this project's other boards (like a sensor ESP32). Take photo and Live view then go to the camera board.</span></div>
+                  @for (k of [0, 1]; track k) {
+                    <div class="field"><label [for]="'wcp' + k">{{ k === 0 ? 'Take photo datastream' : 'Live view datastream' }}</label>
+                      <select [id]="'wcp' + k" class="input" (change)="setCamPin($any(k), $any($event.target).value)">
+                        <option value="">— none —</option>
+                        @for (d of t.datastreams; track d.pin) { @if (d.dataType === 'int' && d.writable) { <option [value]="d.pin" [selected]="d.pin === w.pins?.[k]">V{{ d.pin }} · {{ d.name }}</option> } }
+                      </select></div>
+                  }
+                  @if (camOtherProject(w)) { <span class="hint">That board is in another project: its own camera module's datastreams are used.</span> }
                 } @else {
                   <div class="field"><label for="wp">Datastream</label>
                     <select id="wp" class="input" [value]="w.pin ?? ''" (change)="updateWidget({ pin: num($any($event.target).value) })">
@@ -191,5 +206,5 @@
     }
   </div>
 } @else {
-  <div class="page"><div class="card empty"><jb-icon name="layers" [size]="36" /><h3>Project not found</h3><a class="btn" routerLink="/templates">Back</a></div></div>
+  <div class="page"><div class="card empty"><jb-icon name="layers" [size]="36" /><h3>Project not found</h3><a class="btn" routerLink="/devices">Back</a></div></div>
 }

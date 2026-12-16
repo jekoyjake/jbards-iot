@@ -60,14 +60,13 @@ export class CommandPalette {
       { label: 'Overview', hint: 'Alt+1', icon: 'grid', run: go('/') },
       { label: 'Devices', hint: 'Alt+2', icon: 'chip', run: go('/devices') },
       { label: 'Events & alerts', hint: 'Alt+3', icon: 'bell', run: go('/events') },
-      { label: 'Projects', hint: 'Alt+4', icon: 'layers', run: go('/templates') },
-      { label: 'Automations', hint: 'Alt+5', icon: 'workflow', run: go('/automations') },
+      { label: 'Automations', hint: 'Alt+4', icon: 'workflow', run: go('/automations') },
       { label: 'Developer API', hint: 'REST, MQTT, webhooks', icon: 'code', run: go('/developer') },
-      { label: 'Settings', hint: 'Alt+6', icon: 'settings', run: go('/settings') },
+      { label: 'Settings', hint: 'Alt+7', icon: 'settings', run: go('/settings') },
       { label: 'New device', hint: 'action', icon: 'plus', run: go('/devices?new=1') },
       { label: 'Toggle theme', hint: 'action', icon: 'moon', run: () => this.theme.toggle() },
       ...this.store.devices().map((d) => ({ label: d.name, hint: 'device · ' + d.status, icon: 'cpu', run: go('/devices/' + d.id) })),
-      ...this.store.ownTemplates().map((t) => ({ label: t.name, hint: 'project', icon: 'layers', run: go('/templates/' + t.id) })),
+      ...this.store.ownTemplates().map((t) => ({ label: t.name, hint: 'project setup', icon: 'layers', run: go('/templates/' + t.id) })),
     ];
   });
 

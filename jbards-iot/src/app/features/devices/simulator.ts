@@ -138,7 +138,7 @@ const GENS: { value: Gen; label: string }[] = [
     .log .in { color: var(--c-secondary); } .log .err { color: var(--c-warning); } .log .board { color: var(--text-muted); font-style: italic; }
     .drive { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
     .drive h4 { display: flex; gap: 8px; align-items: center; }
-    .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-strong); color: var(--text-muted); }
+    .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-strong); color: var(--text-muted); }
     .chip.on { background: var(--c-primary); color: #fff; }
     .status { margin: 0 0 8px; font-size: 13px; }
     .wheels { display: grid; gap: 6px; margin-bottom: 8px; }

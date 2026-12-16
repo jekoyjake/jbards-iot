@@ -178,6 +178,26 @@ function checkWidget(w: Obj, pins: Set<number>, warn: string[]): Obj {
   return out;
 }
 
+/** Fills in size from the catalog and stacks widgets without x/y in rows under the ones that have it. */
+function placeWidgets(list: Obj[], existing: Obj[] = []): Obj[] {
+  const all = [...existing];
+  let x = 0, y = all.reduce((m, w) => Math.max(m, (w.y ?? 0) + (w.h ?? 1)), 0), rowH = 0;
+  return list.map((w0) => {
+    if (!w0 || typeof w0 !== 'object') return w0;
+    const w: Obj = { ...w0 };
+    const def = catalog.widgets.find((d: Obj) => d.type === w.type);
+    w.w ??= def?.w ?? 3;
+    w.h ??= def?.h ?? 2;
+    if (w.x === undefined || w.y === undefined) {
+      if (x + w.w > 12) { x = 0; y += rowH; rowH = 0; }
+      w.x ??= x; w.y ??= y;
+      x += w.w; rowH = Math.max(rowH, w.h);
+    }
+    all.push(w);
+    return w;
+  });
+}
+
 function checkRule(r: Obj, io: Obj, warn: string[]): Obj {
   if (!r || typeof r !== 'object') fail('A rule must be an object.');
   const name = String(r.name ?? 'Rule').slice(0, 40);
@@ -362,7 +382,7 @@ const REFERENCE: Record<string, () => unknown> = {
   widgets: () => ({
     grid: '12 columns; x, y, w, h are grid units. set_widget places new widgets at the bottom if x/y are left out.',
     types: catalog.widgets,
-    shape: { id: 'text', type: WIDGET_TYPES, title: 'text', pin: 'datastream', pins: 'chart: several datastreams; joystick: [X, Y]; camera: [take photo, live view] (the camera module inputs shot and live)', x: 0, y: 0, w: 3, h: 2, options: 'object, type specific (e.g. segmented: {"labels":["Off","Auto","On"]}, gauge: {"warn":30,"crit":40})' },
+    shape: { id: 'text', type: WIDGET_TYPES, title: 'text', pin: 'datastream', pins: 'chart: several datastreams; joystick: [X, Y]; camera: [take photo, live view] (the camera module inputs shot and live)', x: 0, y: 0, w: 3, h: 2, options: 'object, type specific (e.g. segmented: {"labels":["Off","Auto","On"]}, gauge: {"warn":30,"crit":40}, camera: {"cameraDevice":"<device id>"} shows another board\'s photos, e.g. an ESP32-CAM\'s on a sensor ESP32\'s dashboard; leave it out for the board\'s own camera)' },
   }),
   hardware: () => ({
     shape: {
@@ -475,23 +495,44 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'create_project', title: 'Create a project', write: true,
-    description: 'Create an empty project. Then add datastreams, widgets and hardware setup.',
+    description: 'Create a project. Give its datastreams, widgets and hardware_setup in this same call (one step for the user), instead of adding them one by one afterwards.',
     inputSchema: obj({
       name: { type: 'string' }, description: { type: 'string' },
       hardware: { type: 'string', enum: catalog.hardware, default: 'ESP32' },
       connection: { type: 'string', enum: CONNECTIONS, default: 'WiFi' },
       color: { type: 'string', description: '#rrggbb' },
+      datastreams: { type: 'array', items: { type: 'object' }, description: 'All datastreams (shape: get_reference "datastreams").' },
+      widgets: { type: 'array', items: { type: 'object' }, description: 'The dashboard (shape: get_reference "widgets"). Leave x/y out to lay them out automatically.' },
+      hardware_setup: { type: 'object', description: 'Pins, modules, rules (shape: get_reference "hardware").' },
     }, ['name']),
     run: async (ctx, a) => {
       const name = String(a.name ?? '').trim();
       if (!name || name.length > 80) fail('"name" is required (max 80 characters).');
       if (a.hardware && !catalog.hardware.includes(a.hardware)) fail(`"hardware" must be one of ${catalog.hardware.join(', ')}.`);
       if (a.color && !/^#[0-9a-fA-F]{6}$/.test(a.color)) fail('"color" must look like #22d3ee.');
+      if (a.connection && !CONNECTIONS.includes(a.connection)) fail('Unknown connection.');
+      // Everything is checked before anything is saved: a mistake leaves no half-made project.
+      const warn: string[] = [];
+      const extra: Obj = {};
+      if (Array.isArray(a.datastreams) && a.datastreams.length > 50) fail('At most 50 datastreams when creating a project.');
+      if (Array.isArray(a.widgets) && a.widgets.length > 30) fail('At most 30 widgets when creating a project.');
+      const ds = a.datastreams !== undefined ? checkDatastreams(a.datastreams) : [];
+      if (a.datastreams !== undefined) extra.datastreams = ds;
+      const pins = new Set<number>(ds.map((d: Obj) => d.pin));
+      if (a.widgets !== undefined) {
+        if (!Array.isArray(a.widgets)) fail('"widgets" must be a list.');
+        extra.widgets = placeWidgets(a.widgets).map((w) => checkWidget(w, pins, warn));
+      }
+      let picked: string[] = [];
+      if (a.hardware_setup !== undefined) {
+        extra.io_config = checkIo(structuredClone(a.hardware_setup), pins, warn);
+        picked = autoPins(extra.io_config, a.hardware ?? 'ESP32', warn);
+      }
       const p = await q(ctx.db.from('templates').insert({
         owner_id: ctx.uid, name, description: a.description ?? '', hardware: a.hardware ?? 'ESP32',
-        connection: a.connection ?? 'WiFi', ...(a.color ? { color: a.color } : {}),
+        connection: a.connection ?? 'WiFi', ...(a.color ? { color: a.color } : {}), ...extra,
       }).select(PROJECT_COLS).single());
-      return projectFull(p, []);
+      return { ...projectFull(p, []), ...(picked.length ? { pins_picked: picked } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
@@ -549,19 +590,28 @@ export const TOOLS: Tool[] = [
   /* ---------- datastreams & dashboard ---------- */
   {
     name: 'set_datastream', title: 'Add or change a datastream', write: true,
-    description: 'Add a datastream to a project, or change one (matched by pin; fields you leave out stay as they are). Shape: get_reference topic "datastreams".',
+    description: 'Add or change datastreams of a project (matched by pin; fields you leave out stay as they are). Several at once: give "datastreams" (a list) in one call. Shape: get_reference topic "datastreams".',
     inputSchema: obj({
       project: S.project,
       datastream: { type: 'object', description: '{ pin, name, dataType, min?, max?, unit?, decimals?, defaultValue?, color?, writable? }', properties: { pin: S.pin }, required: ['pin'] },
-    }, ['project', 'datastream']),
+      datastreams: { type: 'array', items: { type: 'object' }, description: 'Several datastreams in one call.' },
+    }, ['project']),
     run: async (ctx, a) => {
       const p = await findProject(ctx, a.project);
-      const list: Obj[] = p.datastreams ?? [];
-      const old = list.find((d) => d.pin === a.datastream?.pin);
-      const ds = checkDatastream({ ...(old ?? {}), ...a.datastream });
-      const next = [...list.filter((d) => d.pin !== ds.pin), ds].sort((x, y) => x.pin - y.pin);
-      await saveProject(ctx, p.id, { datastreams: next });
-      return { [old ? 'changed' : 'added']: ds };
+      const items: Obj[] = Array.isArray(a.datastreams) ? a.datastreams : a.datastream ? [a.datastream] : [];
+      if (!items.length) fail('Give "datastream" or "datastreams".');
+      if (items.length > 50) fail('At most 50 datastreams in one call.');
+      let list: Obj[] = p.datastreams ?? [];
+      const added: Obj[] = [], changed: Obj[] = [];
+      for (const it of items) {
+        const old = list.find((d) => d.pin === it?.pin);
+        const ds = checkDatastream({ ...(old ?? {}), ...it });
+        list = [...list.filter((d) => d.pin !== ds.pin), ds];
+        (old ? changed : added).push(ds);
+      }
+      await saveProject(ctx, p.id, { datastreams: list.sort((x, y) => x.pin - y.pin) });
+      if (items.length === 1) return { [changed.length ? 'changed' : 'added']: added[0] ?? changed[0] };
+      return { added, changed };
     },
   },
   {
@@ -585,14 +635,30 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'set_widget', title: 'Add or change a dashboard widget', write: true,
-    description: 'Add a widget to the project dashboard, or change one (give its id). Leave x/y out to place it at the bottom. Shape: get_reference topic "widgets".',
+    description: 'Add widgets to the project dashboard, or change one (give its id). Several at once: give "widgets" (a list) in one call. Leave x/y out to place them at the bottom. Shape: get_reference topic "widgets".',
     inputSchema: obj({
       project: S.project,
       widget: { type: 'object', description: '{ id?, type, title, pin?, pins?, x?, y?, w?, h?, options? }' },
-    }, ['project', 'widget']),
+      widgets: { type: 'array', items: { type: 'object' }, description: 'Several widgets in one call.' },
+    }, ['project']),
     run: async (ctx, a) => {
       const p = await findProject(ctx, a.project);
       const list: Obj[] = p.widgets ?? [];
+      if (Array.isArray(a.widgets)) {
+        if (!a.widgets.length || a.widgets.length > 30) fail('"widgets" must have 1–30 items.');
+        const pins = new Set<number>((p.datastreams ?? []).map((d: Obj) => d.pin));
+        const warn: string[] = [];
+        let next = [...list];
+        const fresh = placeWidgets(a.widgets.filter((w: Obj) => !w?.id || !list.some((x) => x.id === w.id)), list);
+        for (const w0 of a.widgets as Obj[]) {
+          const old = w0?.id ? list.find((x) => x.id === w0.id) : undefined;
+          const w = checkWidget(old ? { ...old, ...w0 } : fresh.shift()!, pins, warn);
+          next = old ? next.map((x) => (x.id === w.id ? w : x)) : [...next, w];
+        }
+        await saveProject(ctx, p.id, { widgets: next });
+        return { saved: a.widgets.length, widgets: next.length, warnings: warn };
+      }
+      if (!a.widget) fail('Give "widget" or "widgets".');
       const old = a.widget?.id ? list.find((w) => w.id === a.widget.id) : undefined;
       if (a.widget?.id && !old) fail(`No widget with id ${a.widget.id}. Leave id out to add a new one.`);
       const merged: Obj = { ...(old ?? {}), ...a.widget };

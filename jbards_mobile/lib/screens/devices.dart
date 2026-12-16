@@ -102,7 +102,7 @@ class StatusBadge extends StatelessWidget {
     final c = online ? cOk : cMuted;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(rSm)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
         const SizedBox(width: 5),

@@ -158,7 +158,7 @@ const REST: { group: string; items: Endpoint[] }[] = [
     .code.sm { margin: 0 0 8px 62px; padding: 6px 10px; }
     .ep { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--border); flex-wrap: wrap; }
     .ep:first-of-type { border-top: 0; }
-    .m { width: 52px; flex: none; text-align: center; font-size: 11px; font-weight: 700; padding: 2px 0; border-radius: 6px; background: var(--surface-strong); }
+    .m { width: 52px; flex: none; text-align: center; font-size: 11px; font-weight: 700; padding: 2px 0; border-radius: var(--radius-sm); background: var(--surface-strong); }
     .m.GET { color: var(--c-success); } .m.POST { color: var(--c-primary); } .m.PUT, .m.PATCH { color: var(--c-secondary); } .m.DELETE { color: var(--c-danger); }
     .p { flex: 0 1 auto; }
     .w { flex: 1; min-width: 180px; }

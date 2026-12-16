@@ -11,7 +11,8 @@ import { UsageBar } from '../../shared/usage-bar';
 type Item =
   | { kind: 'user'; text: string }
   | { kind: 'ai'; html: string; error: boolean; usage?: { tokens: number; cost: number } }
-  | { kind: 'steps'; steps: { label: string; state: 'ok' | 'fail' | 'wait' | 'run' }[] };
+  | { kind: 'steps'; steps: Step[] };
+interface Step { name: string; label: string; state: 'ok' | 'fail' | 'wait' | 'run'; n?: number }
 
 const EXAMPLES = [
   'What projects and devices do I have?',
@@ -32,6 +33,26 @@ const STEP: Record<string, string> = {
   list_automations: 'Listed automations', save_automation: 'Saved an automation', delete_automation: 'Deleted an automation',
 };
 const stepLabel = (name: string) => STEP[name] ?? name.replaceAll('_', ' ');
+/** "Set a datastream" × 4 → "Set 4 datastreams". */
+const MANY: Record<string, (n: number) => string> = {
+  set_datastream: (n) => `Set ${n} datastreams`, delete_datastream: (n) => `Removed ${n} datastreams`,
+  set_widget: (n) => `Set ${n} dashboard widgets`, delete_widget: (n) => `Removed ${n} widgets`,
+  set_board_rule: (n) => `Set ${n} Logic rules`, delete_board_rule: (n) => `Removed ${n} Logic rules`,
+  create_device: (n) => `Added ${n} devices`, update_device: (n) => `Changed ${n} devices`, delete_device: (n) => `Deleted ${n} devices`,
+  create_project: (n) => `Created ${n} projects`, write_value: (n) => `Sent ${n} values to boards`,
+  save_automation: (n) => `Saved ${n} automations`, delete_automation: (n) => `Deleted ${n} automations`,
+};
+/** One chip per kind of finished step; reading steps (look, list, read) show once. */
+function groupSteps(steps: Step[]): Step[] {
+  const out: Step[] = [];
+  for (const st of steps) {
+    const same = st.state === 'ok' ? out.find((o) => o.state === 'ok' && o.name === st.name) : undefined;
+    if (!same) { out.push({ ...st, n: 1 }); continue; }
+    same.n = (same.n ?? 1) + 1;
+    if (MANY[st.name]) same.label = MANY[st.name](same.n);
+  }
+  return out;
+}
 const PRESENT: Record<string, string> = {
   Looked: 'look', Read: 'read', Listed: 'list', Created: 'create', Changed: 'change', Deleted: 'delete', Set: 'set', Removed: 'remove',
   Sent: 'send', Added: 'add', Marked: 'mark', Saved: 'save',
@@ -153,16 +174,16 @@ function format(text: string): string {
     .locked .btn { align-self: flex-start; }
     .usage { padding: 12px 16px; }
     .convo { min-height: 320px; max-height: calc(100vh - 380px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
-    .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; line-height: 1.5; font-size: 14px; overflow-wrap: anywhere; }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: var(--radius-lg); line-height: 1.5; font-size: 14px; overflow-wrap: anywhere; }
     .msg.user { align-self: flex-end; background: color-mix(in srgb, var(--c-primary) 18%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c-primary) 35%, var(--border)); white-space: pre-wrap; }
     .msg.ai { align-self: flex-start; display: flex; gap: 10px; background: var(--surface); border: 1px solid var(--border); }
     .msg.ai.err { border-color: color-mix(in srgb, var(--c-danger) 50%, var(--border)); color: var(--c-danger); }
     .who { flex: none; color: var(--c-primary); margin-top: 2px; }
     .msg :is(pre) { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; overflow-x: auto; font-size: 12.5px; margin: 6px 0; }
-    .msg :is(code) { font-family: var(--font-mono); font-size: 12.5px; background: var(--bg); padding: 1px 5px; border-radius: 5px; }
+    .msg :is(code) { font-family: var(--font-mono); font-size: 12.5px; background: var(--bg); padding: 1px 5px; border-radius: var(--radius-sm); }
     .cost { align-self: flex-start; font-size: 10.5px; color: var(--text-faint); margin: -6px 0 0 6px; }
     .steps { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; }
-    .step { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+    .step { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 3px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--text-muted); }
     .step.ok { color: var(--c-success); border-color: color-mix(in srgb, var(--c-success) 40%, var(--border)); }
     .step.fail { color: var(--c-danger); border-color: color-mix(in srgb, var(--c-danger) 40%, var(--border)); }
     .step.run { color: var(--c-primary); border-color: color-mix(in srgb, var(--c-primary) 40%, var(--border)); }
@@ -228,11 +249,18 @@ export class AgentChat {
             : state === 'ok' ? stepLabel(name)
             : /said no|did not confirm|Not run/.test(r?.content ?? 'Not run') ? 'Not done: ' + presentLabel(name)
             : "Couldn't " + presentLabel(name);
-          return { label, state: state as 'ok' | 'fail' | 'wait' | 'run' };
+          return { name, label, state: state as Step['state'] };
         }) });
       }
     }
-    return out;
+    // Back-to-back step rows (one per tool round) become one row, with repeats grouped.
+    const merged: Item[] = [];
+    for (const it of out) {
+      const prev = merged.at(-1);
+      if (it.kind === 'steps' && prev?.kind === 'steps') prev.steps = [...prev.steps, ...it.steps];
+      else merged.push(it.kind === 'steps' ? { kind: 'steps', steps: [...it.steps] } : it);
+    }
+    return merged.map((it) => (it.kind === 'steps' ? { kind: 'steps', steps: groupSteps(it.steps) } : it));
   });
 
   constructor() {

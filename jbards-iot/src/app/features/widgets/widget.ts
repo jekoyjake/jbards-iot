@@ -107,7 +107,7 @@ import { CameraWidget, ChartWidget, MapWidget, TerminalWidget } from './widget-p
           </div>
         }
         @case ('camera') {
-          <jb-camera-widget class="fill" [device]="device()" [pins]="widget().pins ?? []" [preview]="preview()" />
+          <jb-camera-widget class="fill" [device]="cam().device" [pins]="cam().pins" [preview]="preview()" [source]="cam().from" [missing]="cam().missing" />
         }
         @case ('map') {
           <jb-map-widget class="fill" [device]="device()" [pin]="widget().pin" />
@@ -123,6 +123,24 @@ export class WidgetView implements OnDestroy {
   readonly preview = input(false);
 
   private readonly store = inject(IotStore);
+  /**
+   * Camera widget: whose photos it shows. Normally this device; with "Camera board" set (options.cameraDevice),
+   * another board's, e.g. the ESP32-CAM's photos on the sensor ESP32's dashboard. Buttons then go to that board.
+   */
+  protected readonly cam = computed(() => {
+    const w = this.widget(), own = this.device();
+    const id = typeof w.options?.['cameraDevice'] === 'string' ? (w.options['cameraDevice'] as string) : '';
+    if (!id || id === own?.id) return { device: own, pins: w.pins ?? [], from: '', missing: false };
+    const src = this.store.devices().find((d) => d.id === id);
+    if (!src) return { device: null, pins: [], from: '', missing: true };
+    let pins = w.pins ?? [];
+    if (src.templateId !== own?.templateId) {
+      // A board of another project: its own camera module says which datastreams take photos and keep live view on.
+      const m = this.store.templateMap().get(src.templateId)?.io?.modules?.find((x) => x.type === 'camera');
+      pins = [m?.in?.['shot'] ?? -1, m?.in?.['live'] ?? -1];
+    }
+    return { device: src, pins, from: src.name, missing: false };
+  });
   protected readonly presets = ['#ff5b1f', '#3d7bf7', '#2fb36f', '#f0b429', '#e5484d', '#8e6cf0', '#ffffff'];
 
   protected readonly ds = computed<Datastream | undefined>(() => {

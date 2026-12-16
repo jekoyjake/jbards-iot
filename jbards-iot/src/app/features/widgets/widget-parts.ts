@@ -40,7 +40,7 @@ const RANGES = [
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend i { width: 10px; height: 3px; border-radius: 2px; }
     .ranges { display: flex; gap: 2px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
-    .ranges button { border: 0; background: none; color: var(--text-faint); font: 600 11px var(--font-mono); padding: 4px 8px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; }
+    .ranges button { border: 0; background: none; color: var(--text-faint); font: 600 11px var(--font-mono); padding: 4px 8px; border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; }
     .ranges button:hover { color: var(--text); }
     .ranges button.on { background: var(--surface-hover); color: var(--c-primary); }
   `,
@@ -188,7 +188,7 @@ export class TerminalWidget {
     } @else {
       <div class="empty" style="flex:1;padding:0">No location yet</div>
     }`,
-  styles: `iframe { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 10px; filter: saturate(.8) contrast(1.05); min-height: 0; }
+  styles: `iframe { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: var(--radius-md); filter: saturate(.8) contrast(1.05); min-height: 0; }
     :host-context([data-theme='dark']) iframe { filter: invert(.9) hue-rotate(180deg) saturate(.7) brightness(.9); }`,
 })
 export class MapWidget {
@@ -226,12 +226,15 @@ interface Shot { photo: Photo; url: string }
     <div class="view" [class.live]="live()">
       @if (preview()) {
         <div class="empty"><jb-icon name="camera" [size]="30" /><span>Photos and live view show here</span></div>
+      } @else if (missing()) {
+        <div class="empty"><jb-icon name="camera" [size]="30" /><span>The camera board for this widget isn't in your account (deleted, or not shared with you).</span></div>
       } @else if (shown(); as src) {
         <img [src]="src" [alt]="live() ? 'Live view' : 'Photo'" (click)="!live() && open.set(true)" />
       } @else {
         <div class="empty"><jb-icon name="camera" [size]="30" />
           <span>{{ live() ? 'Waiting for the camera…' : 'No photos yet. Press "Take photo".' }}</span></div>
       }
+      @if (source()) { <span class="tag src"><jb-icon name="camera" [size]="11" /> {{ source() }}</span> }
       @if (live()) { <span class="tag live-tag"><i></i> LIVE</span> }
       @else if (current(); as c) { <span class="tag">{{ c.photo.createdAt | timeAgo }}</span> }
       @if (busy()) { <span class="tag busy"><span class="spin"></span> Taking photo…</span> }
@@ -263,13 +266,14 @@ interface Shot { photo: Photo; url: string }
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-    .view { position: relative; flex: 1; min-height: 120px; border-radius: 10px; overflow: hidden; background: #05070d; border: 1px solid var(--border); display: grid; place-items: center; }
+    .view { position: relative; flex: 1; min-height: 120px; border-radius: var(--radius-md); overflow: hidden; background: #05070d; border: 1px solid var(--border); display: grid; place-items: center; }
     .view.live { border-color: rgba(239, 68, 68, .6); }
     .view img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
     .view.live img { cursor: default; }
     .empty { display: grid; justify-items: center; gap: 8px; color: var(--text-faint); font-size: 12px; text-align: center; padding: 12px; }
-    .tag { position: absolute; left: 8px; top: 8px; background: rgba(0, 0, 0, .6); color: #fff; font: 11px var(--font-mono); padding: 3px 7px; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
+    .tag { position: absolute; left: 8px; top: 8px; background: rgba(0, 0, 0, .6); color: #fff; font: 11px var(--font-mono); padding: 3px 7px; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 6px; }
     .tag.busy { left: auto; right: 8px; }
+    .tag.src { left: auto; right: 8px; bottom: 8px; top: auto; }
     .live-tag i { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; animation: blink 1s infinite; }
     @keyframes blink { 50% { opacity: .3; } }
     .spin { width: 10px; height: 10px; border: 2px solid rgba(255, 255, 255, .3); border-top-color: #fff; border-radius: 50%; animation: sp .8s linear infinite; }
@@ -278,7 +282,7 @@ interface Shot { photo: Photo; url: string }
     .bar .grow { flex: 1; }
     .btn.on { border-color: #ef4444; color: #fca5a5; }
     .strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-    .thumb { flex: none; width: 56px; height: 42px; padding: 0; border-radius: 6px; overflow: hidden; border: 2px solid transparent; background: #000; cursor: pointer; }
+    .thumb { flex: none; width: 56px; height: 42px; padding: 0; border-radius: var(--radius-sm); overflow: hidden; border: 2px solid transparent; background: #000; cursor: pointer; }
     .thumb.sel { border-color: var(--c-primary); }
     .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .note { margin: 0; font-size: 11px; color: var(--text-faint); }
@@ -291,6 +295,9 @@ export class CameraWidget implements OnDestroy {
   /** [take photo datastream, live view datastream] */
   readonly pins = input<number[]>([]);
   readonly preview = input(false);
+  /** Name of the camera board when it isn't the device whose dashboard this is. */
+  readonly source = input('');
+  readonly missing = input(false);
   private readonly store = inject(IotStore);
   private readonly api = inject(IOT_BACKEND);
   private readonly toast = inject(ToastService);

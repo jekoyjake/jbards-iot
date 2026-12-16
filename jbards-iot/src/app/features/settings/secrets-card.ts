@@ -48,7 +48,7 @@ import { Icon } from '../../shared/icon';
     .add .grow { width: auto; min-width: 160px; }
     code { font-size: 12px; }
     .sms { border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 4px; }
-    .st { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface-strong); }
+    .st { font-size: 11px; padding: 1px 7px; border-radius: var(--radius-sm); background: var(--surface-strong); }
     .st.sent { color: var(--c-success); }
     .st.failed, .st.expired { color: var(--c-warning); }
     .st.queued, .st.sending { color: var(--c-secondary); }

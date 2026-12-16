@@ -120,6 +120,21 @@ export class TemplateEditor {
   protected setLabels(v: string) {
     this.setOption('labels', v.split(',').map((s) => s.trim()).filter(Boolean));
   }
+  /** Camera widget: [take photo, live view]. */
+  protected setCamPin(i: 0 | 1, v: string) { this.setJoyPin(i, v); }
+  /** Boards that can be a camera widget's source: your own, camera projects first. */
+  protected readonly cameraBoards = computed(() => {
+    const tm = this.store.templateMap();
+    const hasCam = (tid: string) => !!tm.get(tid)?.io?.modules?.some((m) => m.type === 'camera');
+    return this.store.devices().filter((d) => !d.sharedRole)
+      .map((d) => ({ id: d.id, name: d.name, project: tm.get(d.templateId)?.name ?? '', cam: hasCam(d.templateId) }))
+      .sort((a, b) => Number(b.cam) - Number(a.cam) || a.name.localeCompare(b.name));
+  });
+  protected camOtherProject(w: Widget) {
+    const id = w.options?.['cameraDevice'];
+    const d = typeof id === 'string' ? this.store.devices().find((x) => x.id === id) : undefined;
+    return !!d && d.templateId !== this.id();
+  }
   protected setJoyPin(i: 0 | 1, v: string) {
     const w = this.selected();
     if (!w) return;
@@ -172,7 +187,7 @@ export class TemplateEditor {
   protected discard() { const s = this.source(); if (s) { this.draft.set(structuredClone(s)); this.history.length = 0; } }
   protected async remove() {
     if (!confirm('Delete this project? This cannot be undone.')) return;
-    if (await this.store.deleteTemplate(this.id())) this.router.navigateByUrl('/templates');
+    if (await this.store.deleteTemplate(this.id())) this.router.navigateByUrl('/devices');
   }
 
   protected onKey(e: KeyboardEvent) {

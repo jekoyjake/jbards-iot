@@ -361,7 +361,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
     .tog { border: 0; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; flex: none; }
     .name { width: 150px; height: 30px; font-weight: 600; }
     .type { flex: 1; font-size: 12.5px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .badge.warn { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; padding: 1px 7px; border-radius: 99px; color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 12%, transparent); }
+    .badge.warn { display: inline-flex; gap: 3px; align-items: center; font-size: 11px; padding: 1px 7px; border-radius: var(--radius-sm); color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 12%, transparent); }
     .mod.open { padding-bottom: 10px; }
     .mod.open > :not(.head) { margin-left: 14px; margin-right: 14px; }
     .hint { margin: 0 0 6px; font-size: 12.5px; color: var(--text-muted); }
@@ -380,7 +380,7 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
     .check { display: flex; flex-direction: row; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
     .check input { accent-color: var(--c-primary); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--border); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+    .chip { font-size: 12px; padding: 3px 9px; border-radius: var(--radius-sm); border: 1px solid var(--border); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
     .chip input { display: none; }
     .chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); font-weight: 600; }
     .chip.on::before { content: '✓'; font-weight: 800; color: var(--c); }
@@ -391,9 +391,9 @@ const TYPES = ['u8', 's8', 'u16', 's16', 'u32', 's32', 'f32'] as const;
     .row .num { width: 76px; }
     .row .reg { width: 80px; }
     .row .exp { width: 110px; }
-    .poll { border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 2px; margin-bottom: 8px; background: var(--surface); }
+    .poll { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 8px 2px; margin-bottom: 8px; background: var(--surface); }
     .protos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin-bottom: 8px; }
-    .proto { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: 500 13px var(--font-body); }
+    .proto { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-md); padding: 7px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: 500 13px var(--font-body); }
     .proto small { color: var(--text-faint); font-size: 11px; line-height: 1.3; }
     .proto.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); }
     .help { margin: 6px 0 0; font-size: 11.5px; color: var(--text-faint); line-height: 1.4; }

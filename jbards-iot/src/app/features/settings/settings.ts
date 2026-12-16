@@ -61,7 +61,7 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
         @if (platform) {
           <div class="card hud stack">
             <div class="card-title"><h3><jb-icon name="key" [size]="16" /> Your App IDs &amp; keys</h3>
-              <a class="btn sm" routerLink="/templates"><jb-icon name="layers" [size]="14" /> Projects</a></div>
+              <a class="btn sm" routerLink="/devices"><jb-icon name="layers" [size]="14" /> Projects & devices</a></div>
             <p class="text-sm muted">Each project has its own App ID and App Key. Put them in your board's code and the board adds itself to your account.</p>
             @for (t of store.ownTemplates(); track t.id) {
               <div class="keyrow" [style.--c]="t.color">
@@ -71,7 +71,7 @@ import { PLAN_LIMITS, PlanName, shortNumber } from '../../core/plans';
                 <button class="btn sm" (click)="copy(t.appKey, 'App Key')" [attr.aria-label]="'Copy App Key of ' + t.name"><jb-icon name="copy" [size]="13" /> Key</button>
               </div>
             } @empty {
-              <div class="text-sm muted">No projects yet. <a routerLink="/templates">Create your first project</a> to get an App ID and App Key.</div>
+              <div class="text-sm muted">No projects yet. <a routerLink="/devices">Create your first project</a> to get an App ID and App Key.</div>
             }
           </div>
         } @else {

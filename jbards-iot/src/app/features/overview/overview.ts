@@ -20,7 +20,7 @@ import { TimeAgoPipe } from '../../shared/time-ago';
           <p>{{ store.onlineCount() }} of {{ store.devices().length }} devices reporting · {{ store.unackedAlerts() }} open alerts</p>
         </div>
         <div class="row">
-          <a class="btn" routerLink="/templates"><jb-icon name="layers" /> New project</a>
+          <a class="btn" routerLink="/devices"><jb-icon name="layers" /> Projects & devices</a>
           <a class="btn primary" routerLink="/devices" [queryParams]="{ new: 1 }"><jb-icon name="plus" /> Add device</a>
         </div>
       </div>

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { AuthService } from '../core/services/auth';
 import { BillingService } from '../core/services/billing';
 import { ToastService } from '../core/services/toast';
@@ -24,7 +26,7 @@ import { CommandPalette } from './command-palette';
         <nav>
           <div class="nav-label">Monitor</div>
           @for (item of nav.slice(0, 3); track item.path) {
-            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/' }" (click)="navOpen.set(false)">
+            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.path === '/' }" [class.active]="item.path === '/devices' && inProject()" (click)="navOpen.set(false)">
               <jb-icon [name]="item.icon" /> <span>{{ item.label }}</span>
               @if (item.path === '/events' && store.unackedAlerts()) { <em class="count">{{ store.unackedAlerts() }}</em> }
             </a>
@@ -107,6 +109,9 @@ export class Shell {
   private readonly toast = inject(ToastService);
   protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
+  /** A project's setup page belongs to Devices in the menu. */
+  protected readonly inProject = toSignal(this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url.startsWith('/templates/'))),
+    { initialValue: this.router.url.startsWith('/templates/') });
 
   protected readonly navOpen = signal(false);
   protected readonly paletteOpen = signal(false);
@@ -115,7 +120,6 @@ export class Shell {
     { path: '/', label: 'Overview', icon: 'grid' },
     { path: '/devices', label: 'Devices', icon: 'chip' },
     { path: '/events', label: 'Events & alerts', icon: 'bell' },
-    { path: '/templates', label: 'Projects', icon: 'layers' },
     { path: '/automations', label: 'Automations', icon: 'workflow' },
     { path: '/agent', label: 'AI agent', icon: 'sparkles' },
     { path: '/developer', label: 'Developer', icon: 'code' },
@@ -151,7 +155,7 @@ export class Shell {
     if (e.key === 'Escape') this.paletteOpen.set(false);
     // g-shortcuts: "g d" devices etc. kept minimal for discoverability
     if (e.altKey && !e.ctrlKey) {
-      const map: Record<string, string> = { '1': '/', '2': '/devices', '3': '/events', '4': '/templates', '5': '/automations', '6': '/agent', '7': '/settings' };
+      const map: Record<string, string> = { '1': '/', '2': '/devices', '3': '/events', '4': '/automations', '5': '/agent', '6': '/developer', '7': '/settings' };
       if (map[e.key]) { e.preventDefault(); this.router.navigateByUrl(map[e.key]); }
     }
   }

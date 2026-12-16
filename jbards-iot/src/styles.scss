@@ -40,7 +40,9 @@
   --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
 
   /* Shape */
-  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-pill: 999px;
+  /* Radius scale: tags 4 · buttons & inputs 8 · cards 12 · modals 16 */
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+  --r-sm: var(--radius-sm); --r-md: var(--radius-md); --r-lg: var(--radius-lg); --r-xl: var(--radius-xl); --r-pill: 999px;
 
   /* Motion */
   --ease-out: cubic-bezier(.2, .8, .2, 1);
@@ -188,7 +190,7 @@ kbd {
 .btn.danger:hover:not(:disabled) { border-color: var(--c-danger); background: color-mix(in srgb, var(--c-danger) 10%, transparent); }
 .btn.ghost { --_bg: transparent; --_bd: transparent; color: var(--text-muted); }
 .btn.ghost:hover:not(:disabled) { color: var(--text); background: var(--surface-hover); box-shadow: none; border-color: transparent; }
-.btn.sm { height: 30px; padding: 0 var(--sp-3); font-size: var(--fs-sm); border-radius: var(--r-sm); }
+.btn.sm { height: 30px; padding: 0 var(--sp-3); font-size: var(--fs-sm); border-radius: var(--radius-md); }
 .btn.icon { width: 38px; padding: 0; }
 .btn.sm.icon { width: 30px; }
 .btn.block { width: 100%; }
@@ -213,7 +215,7 @@ textarea.input { height: auto; padding: var(--sp-3); resize: vertical; min-heigh
 /* Badges / chips / status */
 .badge {
   display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 var(--sp-2);
-  border-radius: var(--r-pill); font: 600 11px/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase;
+  border-radius: var(--radius-sm); font: 600 11px/1 var(--font-mono); letter-spacing: .04em; text-transform: uppercase;
   background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border);
 }
 .badge.online, .badge.success { color: var(--c-success); border-color: color-mix(in srgb, var(--c-success) 40%, transparent); background: transparent; }
@@ -292,3 +294,10 @@ input[type='range'].range::-moz-range-thumb { width: 14px; height: 14px; border-
 .mt-2 { margin-top: var(--sp-2); } .mt-4 { margin-top: var(--sp-4); } .mt-6 { margin-top: var(--sp-6); }
 .mb-4 { margin-bottom: var(--sp-4); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Real product look: one radius per kind of thing */
+button { border-radius: var(--radius-md); }
+input, select, textarea { border-radius: var(--radius-md); }
+.card { border-radius: var(--radius-lg); }
+.modal { border-radius: var(--radius-xl); }
+input[type='checkbox'], input[type='radio'] { border-radius: revert; }

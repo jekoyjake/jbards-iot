@@ -330,7 +330,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .palette { position: sticky; top: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); }
     .pg { display: flex; flex-direction: column; gap: 6px; }
     .ph { font: 700 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--text-faint); padding: 2px 4px; }
-    .pitem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; cursor: grab; text-align: left;
+    .pitem { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-md); cursor: grab; text-align: left;
       border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 500 13px var(--font-body); }
     .pitem:hover { background: var(--surface-hover); }
     .pitem:active { cursor: grabbing; }
@@ -345,7 +345,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .rule header { display: flex; align-items: center; gap: var(--sp-2); }
     .name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 4px 8px; color: var(--text); font: 600 15px var(--font-body); }
     .name:hover, .name:focus { border-color: var(--border-strong); outline: none; }
-    .badge { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--font-mono); color: var(--c-success, #34d399); padding: 2px 8px; border-radius: 99px;
+    .badge { display: inline-flex; align-items: center; gap: 4px; font: 600 11px var(--font-mono); color: var(--c-success, #34d399); padding: 2px 8px; border-radius: var(--radius-sm);
       background: color-mix(in srgb, var(--c-success, #34d399) 14%, transparent); white-space: nowrap; }
     .switch { position: relative; width: 34px; height: 20px; flex: none; }
     .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
@@ -361,7 +361,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .zl { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font: 700 10px var(--font-mono); letter-spacing: .14em; color: var(--g); }
     .zone.then .zl { top: 16px; transform: none; }
     .zhint { font-size: var(--fs-xs); color: var(--text-faint); }
-    .blk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 10px; background: var(--surface);
+    .blk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: var(--radius-md); background: var(--surface);
       border: 1px solid var(--border); font-size: 13px; position: relative; }
     .blk .input { height: 30px; padding: 0 8px; font-size: 13px; width: auto; flex: 0 1 auto; min-width: 0; }
     .blk .ds { max-width: 260px; }
@@ -371,7 +371,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .ctc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 8px; }
     .ctc button { border: 0; background: none; color: var(--text-faint); cursor: pointer; font-size: 15px; line-height: 1; }
     .ctc .grow { flex: 1; }
-    .rchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 4px 2px 9px; border-radius: 99px; border: 1px solid var(--c-primary); color: var(--c-primary); }
+    .rchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 4px 2px 9px; border-radius: var(--radius-sm); border: 1px solid var(--c-primary); color: var(--c-primary); }
     .rchip.num { padding: 0 4px 0 0; border-color: var(--border-strong); }
     .rchip.bad { border-color: var(--c-danger); color: var(--c-danger); }
     .rchip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 3px; }
@@ -379,12 +379,12 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .blk .ins { width: 92px; }
     .blk .break { flex-basis: 100%; height: 0; }
     .pmod { font: 700 9.5px var(--font-mono); letter-spacing: .1em; color: var(--text-faint); margin: 6px 2px 0; text-transform: uppercase; }
-    .mchip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border-strong); }
+    .mchip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); }
     .blk .color { width: 44px; padding: 2px; }
     .small { font-size: 11.5px; }
     .count { font-size: 11px; color: var(--text-faint); white-space: pre; }
     .count.over { color: var(--c-warning); }
-    .x { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 0; background: transparent; color: var(--text-faint); cursor: pointer; margin-left: 2px; }
+    .x { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-md); border: 0; background: transparent; color: var(--text-faint); cursor: pointer; margin-left: 2px; }
     .x:hover { background: var(--surface-hover); color: var(--text); }
     .acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
     .acts .blk { cursor: grab; }
@@ -392,7 +392,7 @@ const GROUP_TITLE: Record<Group, string> = { when: 'When', if: 'Only if', then: 
     .grip { color: var(--text-faint); display: grid; place-items: center; }
     .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: color-mix(in srgb, var(--g) 18%, transparent); color: var(--g); flex: none; }
     .days { display: inline-flex; gap: 3px; }
-    .days button { width: 30px; height: 28px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 11px var(--font-body); }
+    .days button { width: 30px; height: 28px; border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; font: 600 11px var(--font-body); }
     .days button.on { background: color-mix(in srgb, var(--c-primary) 18%, transparent); border-color: var(--c-primary); color: var(--text); }
     .issue { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--c-warning); }
 

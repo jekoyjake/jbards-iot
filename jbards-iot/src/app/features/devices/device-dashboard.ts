@@ -77,7 +77,7 @@ const LAST = 'jb.dash.device';
     .grow { flex: 1; }
     .body { flex: 1; padding: 12px; width: 100%; max-width: 1600px; margin: 0 auto; }
     .bare .body { padding: 8px; max-width: none; }
-    .banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 10px;
+    .banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: var(--radius-md);
       background: color-mix(in srgb, #f59e0b 14%, transparent); color: var(--text); font-size: 14px; }
     .empty { display: grid; place-items: center; gap: 12px; padding: 80px 16px; text-align: center; color: var(--text-muted); }
     .center { text-align: center; padding: 80px 0; }

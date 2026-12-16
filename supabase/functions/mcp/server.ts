@@ -12,7 +12,8 @@ export const INSTRUCTIONS = `JBards IoT: the user's IoT projects, devices, dashb
 Start with get_overview. Read get_project before changing a project, and get_reference for field shapes.
 Project changes reach every device of that project; boards pick up hardware and logic changes within seconds.
 Ask the user before deleting anything, and before switching outputs that move real things (pumps, locks, heaters).
-A module's GPIOs go only in that module's "pins" (never also in the hardware "pins" list); pins you leave out are picked for you.`;
+A module's GPIOs go only in that module's "pins" (never also in the hardware "pins" list); pins you leave out are picked for you.
+Work in few steps: build a new project in ONE create_project call (with datastreams, widgets and hardware_setup), and add several datastreams or widgets with one set_datastream / set_widget call (a list), never one call per item.`;
 
 const ok = (id: unknown, result: unknown) => ({ jsonrpc: '2.0', id, result });
 const err = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });

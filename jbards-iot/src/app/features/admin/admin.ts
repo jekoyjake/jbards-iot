@@ -241,8 +241,8 @@ const ACTIONS: Record<string, string> = {
     .tabs { display: flex; gap: 4px; margin-bottom: var(--sp-3); flex-wrap: wrap; }
     .tabs button { display: inline-flex; gap: 6px; align-items: center; padding: 8px 14px; border-radius: var(--r-md); border: 1px solid transparent; background: none; color: var(--text-muted); cursor: pointer; }
     .tabs button.on { color: var(--text); border-color: var(--border); background: var(--surface); }
-    .count { font-style: normal; font: 700 11px var(--font-mono); padding: 1px 7px; border-radius: 999px; background: var(--c-warning); color: #111; }
-    .chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-muted); cursor: pointer; font-size: var(--fs-sm); }
+    .count { font-style: normal; font: 700 11px var(--font-mono); padding: 1px 7px; border-radius: var(--radius-sm); background: var(--c-warning); color: #111; }
+    .chip { padding: 5px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: none; color: var(--text-muted); cursor: pointer; font-size: var(--fs-sm); }
     .chip.on { color: var(--text); border-color: var(--c-primary); }
     .pay { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) auto auto; gap: var(--sp-3); align-items: center; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg-elev); }
     .pay.pending { border-color: color-mix(in srgb, var(--c-warning) 50%, var(--border)); }

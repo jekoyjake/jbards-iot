@@ -40,7 +40,7 @@ export const guide: Section[] = [
         <p><b>You need:</b> an ESP32 board, a USB cable, Chrome or Edge on a computer, and a phone on WiFi.</p>
         <Checklist id="quick-start" items={[
           <>Create a free account at <a href={APP} target="_blank" rel="noreferrer">jbards-iot.web.app</a>.</>,
-          <>Go to <b>Projects → New project</b>. Name it, pick your board (e.g. <i>ESP32</i>).</>,
+          <>Go to <b>Devices → New project</b>. Name it, pick your board (e.g. <i>ESP32</i>).</>,
           <>Open the project's <b>Connect hardware</b> tab and click <b>Install JBards firmware</b>. Pick your board's USB port. Done in about a minute.</>,
           <>On your phone, join the board's WiFi <code>JBards-XXXX</code> and <b>scan the setup QR code</b> shown in the app. Enter your home WiFi.</>,
           <>The board restarts and shows up <b>online</b> under <b>Devices</b>. 🎉</>,
@@ -208,7 +208,7 @@ export const guide: Section[] = [
         </Cards>
         <h3>Web API: outside data on your dashboard</h3>
         <Steps>
-          <li>Project → <b>Hardware</b> → <b>Add module</b> → <b>Internet</b> → <b>Web API</b>.</li>
+          <li>Devices → your project's <b>Project setup</b> → <b>Hardware</b> → <b>Add module</b> → <b>Internet</b> → <b>Web API</b>.</li>
           <li>Pick a source (for example <i>Weather now</i>), then <b>Use my location</b>.</li>
           <li>Press <b>Test</b>. The reply opens as a tree: <b>click any value</b> to send it to a datastream.</li>
           <li>Choose how often to fetch and <b>Save</b>. Every device of the project gets the values.</li>
@@ -269,6 +269,7 @@ export const guide: Section[] = [
         </Steps>
         <p><b>Photo from another board?</b> Make an Automation: <i>when motion on board A → set "Take photo" on the ESP32-CAM to 1</i>.</p>
         <Callout tone="info">Free keeps photos for 1 day (100 a day), Pro for 30 days (2,000 a day). Live view sends about 1–2 pictures a second while the widget is open.</Callout>
+        <Callout tone="tip" title="Camera on another board's dashboard">Have a sensor ESP32 and an ESP32-CAM? Open the project setup, click the <b>Camera</b> widget and set <b>Camera board</b> to your ESP32-CAM. The sensor board's dashboard then shows the camera's photos and live view.</Callout>
       </>
     ),
   },
@@ -340,7 +341,7 @@ export const guide: Section[] = [
           {
             label: 'ESP32 (web installer)', body: (
               <Steps>
-                <li>Project → <b>Connect hardware</b> → <b>Install JBards firmware</b> (Chrome / Edge + USB).</li>
+                <li>Devices → your project's <b>Project setup</b> → <b>Connect hardware</b> → <b>Install JBards firmware</b> (Chrome / Edge + USB).</li>
                 <li>Join the <code>JBards-XXXX</code> WiFi on your phone, scan the setup QR, enter your WiFi.</li>
                 <li>New WiFi later? Hold the <b>setup button</b> (BOOT) for 5 s to open the hotspot again.</li>
               </Steps>

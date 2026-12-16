@@ -332,9 +332,9 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
     .notice.ctl { align-items: center; border-color: color-mix(in srgb, var(--c-primary) 40%, var(--border)); }
     .notice.ctl > div { flex: 1; }
     .card-title p { margin: 4px 0 0; }
-    .count { font: 600 11px var(--font-mono); color: var(--text-faint); border: 1px solid var(--border); border-radius: 99px; padding: 0 7px; margin-left: 4px; }
+    .count { font: 600 11px var(--font-mono); color: var(--text-faint); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 7px; margin-left: 4px; }
     .titlebtns { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-    .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; }
+    .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
     .seg button { border: 0; background: transparent; color: var(--text-muted); padding: 6px 12px; font: 500 13px var(--font-body); cursor: pointer; }
     .seg button.on { background: color-mix(in srgb, var(--c-primary) 16%, transparent); color: var(--text); }
     .board { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: var(--sp-3); margin: var(--sp-3) 0; }
@@ -363,9 +363,9 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
       border-radius: var(--r-lg); background: var(--bg-elev); max-height: calc(100vh - 2 * var(--sp-4)); overflow-y: auto; }
     .pinhead { display: flex; align-items: baseline; gap: var(--sp-2); }
     .pinhead h3 { margin: 0; font-size: 20px; }
-    .lbl { font-size: 12px; color: var(--text-muted); border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: 6px; }
+    .lbl { font-size: 12px; color: var(--text-muted); border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: var(--radius-sm); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border); }
+    .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border); }
     .pnote { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); padding: 6px 8px; border-radius: 8px; background: var(--surface); }
     .pnote.warn { color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 8%, transparent); }
     .current { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
@@ -381,7 +381,7 @@ interface ModUse { m: IoModule; index: number; role: string; shared: boolean; }
     .choose { display: flex; flex-direction: column; gap: 6px; }
     .grp.sub { margin-top: 4px; font-size: 9.5px; }
     .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .kind { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 9px; cursor: pointer;
+    .kind { text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-md); padding: 7px 9px; cursor: pointer;
       font: 500 13px var(--font-body); box-shadow: inset 3px 0 0 var(--c); display: flex; flex-direction: column; gap: 2px; }
     .kind:hover:not(:disabled) { background: var(--surface-hover); }
     .kind small { color: var(--text-faint); font-size: 11px; line-height: 1.25; }

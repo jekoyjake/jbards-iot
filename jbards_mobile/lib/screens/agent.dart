@@ -233,7 +233,7 @@ class _Step extends StatelessWidget {
     final c = state == 2 ? cBad : state == 1 ? cOk : cPrimary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(border: Border.all(color: c.withValues(alpha: .5)), borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(border: Border.all(color: c.withValues(alpha: .5)), borderRadius: BorderRadius.circular(rSm)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         state == 0
             ? SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5, color: c))
@@ -259,7 +259,7 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .86),
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: user ? cPrimary.withValues(alpha: .35) : cBorder)),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(rLg), border: Border.all(color: user ? cPrimary.withValues(alpha: .35) : cBorder)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (user) SelectableText(text) else _Md(text),
           if (usage is Map && usage['tokens'] != null)

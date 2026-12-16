@@ -72,7 +72,7 @@ class DashCard extends StatelessWidget {
             if (widget.pin != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(border: Border.all(color: accent.withValues(alpha: .6)), borderRadius: BorderRadius.circular(5)),
+                decoration: BoxDecoration(border: Border.all(color: accent.withValues(alpha: .6)), borderRadius: BorderRadius.circular(rSm)),
                 child: Text('V${widget.pin}', style: TextStyle(fontSize: 10, color: accent, fontWeight: FontWeight.w700)),
               ),
           ]),
@@ -103,7 +103,7 @@ class DashCard extends StatelessWidget {
       'terminal' => _Terminal(deviceId: device.id, pin: widget.pin),
       'map' => _MapW(device: device),
       'joystick' => _Joystick(deviceId: device.id, pins: widget.pins),
-      'camera' => _Camera(deviceId: device.id, pins: widget.pins),
+      'camera' => _cameraFor(widget, device),
       _ => Center(child: Text(fmt(raw, ds))),
     };
   }
@@ -578,10 +578,31 @@ class _JoystickState extends State<_Joystick> {
 
 /* ---------------- camera ---------------- */
 
+/// The camera widget shows this device's photos, or another board's when "Camera board" is set
+/// (options.cameraDevice): e.g. the ESP32-CAM's photos on the sensor ESP32's dashboard.
+Widget _cameraFor(DashWidget w, Device device) {
+  final id = w.opt('cameraDevice');
+  if (id is! String || id.isEmpty || id == device.id) return _Camera(key: ValueKey(device.id), deviceId: device.id, pins: w.pins);
+  final src = Store.i.device(id);
+  if (src == null) {
+    return const Center(child: Padding(padding: EdgeInsets.all(12),
+        child: Text("The camera board for this widget isn't in your account.", textAlign: TextAlign.center)));
+  }
+  var pins = w.pins;
+  if (src.templateId != device.templateId) {
+    // A board of another project: its own camera module says which datastreams to use.
+    final mods = ((Store.i.project(src.templateId)?.raw['io_config'] as Map?)?['modules'] as List?) ?? const [];
+    final cam = mods.whereType<Map>().where((m) => m['type'] == 'camera').firstOrNull;
+    final inputs = (cam?['in'] as Map?) ?? const {};
+    pins = [(inputs['shot'] as num?)?.toInt() ?? -1, (inputs['live'] as num?)?.toInt() ?? -1];
+  }
+  return _Camera(key: ValueKey(src.id), deviceId: src.id, pins: pins);
+}
+
 class _Camera extends StatefulWidget {
   final String deviceId;
   final List<int> pins; // [take photo, live view]
-  const _Camera({required this.deviceId, required this.pins});
+  const _Camera({super.key, required this.deviceId, required this.pins});
   @override
   State<_Camera> createState() => _CameraState();
 }
@@ -661,7 +682,7 @@ class _CameraState extends State<_Camera> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(rMd),
           child: Container(
             color: Colors.black,
             child: big != null
@@ -681,7 +702,7 @@ class _CameraState extends State<_Camera> {
                 padding: const EdgeInsets.only(right: 6),
                 child: GestureDetector(
                   onTap: () => showDialog(context: context, builder: (_) => Dialog(child: Image.network(_urls[p['path']]!))),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.network(_urls[p['path']]!, width: 64, fit: BoxFit.cover)),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(rSm), child: Image.network(_urls[p['path']]!, width: 64, fit: BoxFit.cover)),
                 ),
               ),
           ]),

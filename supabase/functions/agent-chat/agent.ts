@@ -160,10 +160,13 @@ export async function chatTurn(admin: any, uid: string, body: Obj, cfg: AiConfig
   const run = async (name: string, args: Obj) => {
     const tool = TOOL_MAP.get(name);
     if (tool?.write && !readOnly) {
-      const n = (perTool.get(name) ?? 0) + 1, cap = MAX_PER_TOOL[name];
+      // A list ("datastreams": [...]) counts as one change per item, so lists can't get around the limits.
+      const items = name === 'set_datastream' && Array.isArray(args.datastreams) ? args.datastreams.length
+        : name === 'set_widget' && Array.isArray(args.widgets) ? args.widgets.length : 1;
+      const n = (perTool.get(name) ?? 0) + items, cap = MAX_PER_TOOL[name];
       if (changes >= MAX_CHANGES) return { text: `Safety limit: one message can make at most ${MAX_CHANGES} changes. Stop and tell the user what is done; they can ask again for the rest.`, isError: true };
       if (cap && n > cap) return { text: `Safety limit: at most ${cap} × ${name} in one message. Stop doing this and tell the user.`, isError: true };
-      changes++; perTool.set(name, n);
+      changes += items === 1 ? 1 : Math.ceil(items / 5); perTool.set(name, n);
     }
     return await callTool(ctx, name, args);
   };

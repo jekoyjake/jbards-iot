@@ -238,9 +238,9 @@ const everyLabel = (n: number) => (n < 60 ? `${n} min` : n < 1440 ? `${n / 60} h
     .msg { display: flex; gap: 5px; align-items: center; font-size: 12px; margin: 4px 0; }
     .bad { color: var(--c-warning); }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 2px 0 6px; }
-    .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 99px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+    .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-sm); padding: 3px 10px; font-size: 12px; cursor: pointer; }
     .chip:hover { border-color: var(--c-primary); color: var(--c-primary); }
-    .result { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface); }
+    .result { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px; background: var(--surface); }
     .result.bad { border-color: color-mix(in srgb, var(--c-warning) 50%, transparent); }
     .rhead { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; flex-wrap: wrap; }
     .rhead b { color: var(--c-success); }
@@ -254,7 +254,7 @@ const everyLabel = (n: number) => (n < 60 ? `${n} min` : n < 1440 ? `${n / 60} h
     .leaf .v { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
     .leaf jb-icon { color: var(--c-success); }
     .raw { margin: 6px 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; overflow: auto; white-space: pre-wrap; word-break: break-all; max-height: 200px; }
-    .secret { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--c-primary); border-radius: 10px; }
+    .secret { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--c-primary); border-radius: var(--radius-md); }
     .secret p { margin: 0; font-size: 12.5px; }
     .reply { margin-top: 10px; max-width: 420px; }
     .log { font-size: 12px; display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
