@@ -1,6 +1,6 @@
 {
   "name": "JBards IoT firmware",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "new_install_prompt_erase": true,
   "builds": [
     {
@@ -19,7 +19,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32/firmware.bin?v=0fb67d6b9977",
+          "path": "esp32/firmware.bin?v=bd80ff6a2aa9",
           "offset": 65536
         }
       ]
@@ -40,7 +40,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32s2/firmware.bin?v=cdc9d0ad07b2",
+          "path": "esp32s2/firmware.bin?v=452beab9d7ab",
           "offset": 65536
         }
       ]
@@ -61,7 +61,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32s3/firmware.bin?v=37798f645410",
+          "path": "esp32s3/firmware.bin?v=0f908f3822c6",
           "offset": 65536
         }
       ]
@@ -82,7 +82,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32c3/firmware.bin?v=17639b2c2a13",
+          "path": "esp32c3/firmware.bin?v=0d89a8ca3f3b",
           "offset": 65536
         }
       ]
@@ -103,7 +103,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32c5/firmware.bin?v=7dd5de5492fd",
+          "path": "esp32c5/firmware.bin?v=9b9320fe64b6",
           "offset": 65536
         }
       ]
@@ -124,7 +124,7 @@
           "offset": 57344
         },
         {
-          "path": "esp32c6/firmware.bin?v=7021823baa5e",
+          "path": "esp32c6/firmware.bin?v=91a293d594a1",
           "offset": 65536
         }
       ]
